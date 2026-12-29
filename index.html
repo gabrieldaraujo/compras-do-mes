@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compras do Mês</title>
+<meta name="theme-color" content="#1f2228">
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="iniciaGoogle()"></script>
+<style>
+  :root { --fundo:#1f2228; --card:#2a2e35; --txt:#eef0f3; --sub:#9aa1ad; --lar:#f0a030; --verm:#d9534f; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fundo); color:var(--txt); }
+  main { max-width:460px; margin:0 auto; padding:48px 20px; text-align:center; }
+  h1 { font-size:24px; margin:12px 0 4px; }
+  .sub { color:var(--sub); font-size:15px; margin:0 0 28px; }
+  .card { background:var(--card); border-radius:16px; padding:22px; margin-top:18px; text-align:left; }
+  .card b { display:block; font-size:18px; margin-bottom:6px; }
+  .card small { color:var(--sub); font-size:14px; line-height:1.5; }
+  #botao { display:flex; justify-content:center; min-height:44px; }
+  .erro { color:#ffb3b0; background:#4a2423; border-radius:12px; padding:12px 14px; margin-top:16px; font-size:14px; text-align:left; display:none; }
+  button.sair { margin-top:22px; background:none; border:1px solid #444a54; color:var(--sub); border-radius:10px; padding:10px 18px; font-size:14px; }
+  .logo { font-size:44px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo">🛒</div>
+  <h1>Compras do Mês</h1>
+  <p class="sub" id="sub">Entre com a sua conta Google</p>
+
+  <div id="telaLogin">
+    <div id="botao"></div>
+    <div class="card"><small>Só entram as contas que têm acesso à planilha do casal. O login é conferido pelo Google e pelo servidor do app.</small></div>
+  </div>
+
+  <div id="telaOk" style="display:none">
+    <div class="card"><b id="ola"></b><small id="info"></small></div>
+    <button class="sair" onclick="sair()">Sair desta conta</button>
+  </div>
+
+  <div class="erro" id="erro"></div>
+</main>
+
+<script>
+// Fala com o servidor (Apps Script). text/plain evita a checagem extra do navegador (CORS).
+async function api(acao, dados) {
+  var corpo = { acao: acao, dados: dados || {}, sessao: localStorage.getItem('sessao') || '' };
+  if (acao === 'login') corpo.idToken = dados.idToken;
+  var r = await fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo) });
+  var j = await r.json();
+  if (j.erro === 'sessao') { localStorage.removeItem('sessao'); mostraLogin(); throw new Error(j.msg); }
+  if (j.erro) throw new Error(j.msg || j.erro);
+  return acao === 'login' ? j : j.dados;
+}
+
+function el(id) { return document.getElementById(id); }
+function erro(msg) { var e = el('erro'); e.textContent = msg || ''; e.style.display = msg ? 'block' : 'none'; }
+
+function iniciaGoogle() {
+  google.accounts.id.initialize({ client_id: CONFIG.CLIENT_ID, callback: aoEntrar, auto_select: true, cancel_on_tap_outside: false });
+  if (localStorage.getItem('sessao')) entrou(); else mostraLogin();
+}
+
+function mostraLogin() {
+  el('telaOk').style.display = 'none'; el('telaLogin').style.display = '';
+  el('sub').textContent = 'Entre com a sua conta Google';
+  google.accounts.id.renderButton(el('botao'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: 'pt-BR' });
+  google.accounts.id.prompt();
+}
+
+async function aoEntrar(resp) {
+  erro('');
+  try {
+    var r = await api('login', { idToken: resp.credential });
+    localStorage.setItem('sessao', r.sessao);
+    entrou();
+  } catch (e) { erro(e.message); }
+}
+
+async function entrou() {
+  el('telaLogin').style.display = 'none'; el('telaOk').style.display = '';
+  el('sub').textContent = 'Conectando…'; el('ola').textContent = ''; el('info').textContent = '';
+  try {
+    var d = await api('quemSou');
+    el('sub').textContent = 'Conectado';
+    el('ola').textContent = 'Olá, ' + d.nome + '! ✅';
+    el('info').innerHTML = 'Conta: ' + d.email + '<br>Planilha: ' + d.planilha + '<br>Lançamentos na aba Compras: ' + d.compras +
+      '<br><br>Login funcionando. As telas do app vêm nas próximas etapas.';
+  } catch (e) { erro(e.message); }
+}
+
+function sair() {
+  localStorage.removeItem('sessao');
+  google.accounts.id.disableAutoSelect();
+  mostraLogin();
+}
+</script>
+</body>
+</html>
