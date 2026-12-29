@@ -1,22 +1,34 @@
 // Ponte: faz o código do app (feito para o Apps Script) funcionar no GitHub Pages.
-// Cada google.script.run.withSuccessHandler(ok).withFailureHandler(falha).appX(args) vira um pedido à API,
-// com a sessão do login do Google. Sem login, os pedidos esperam numa fila até a pessoa entrar.
+// Cada google.script.run.withSuccessHandler(ok).withFailureHandler(falha).appX(args) roda a função do app aqui mesmo
+// (servidor.js), e só a leitura/gravação da planilha e a leitura de fotos vão ao servidor do Google, com o login.
 (function () {
   window.google = window.google || {};
-  var fila = [], pedindoLogin = false, botaoFeito = false;
+  var pedindoLogin = false, botaoFeito = false;
 
   function sessao() { return localStorage.getItem('sessao') || ''; }
 
+  // pedido ao servidor do Google (API Financeiro), com a sessão do login. Sem sessão, espera o login.
+  var esperando = [];
+  function api(acao, dados) {
+    return new Promise(function (ok, falha) {
+      function tenta() {
+        if (!sessao()) { esperando.push(tenta); pedeLogin(); return; }
+        fetch(CONFIG.API_URL, {
+          method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ acao: acao, dados: dados, sessao: sessao() })
+        }).then(function (r) { return r.json(); }).then(function (j) {
+          if (j.erro === 'sessao') { localStorage.removeItem('sessao'); esperando.push(tenta); pedeLogin(); return; }
+          if (j.erro) falha(new Error(j.msg || j.erro)); else ok(j.dados);
+        }).catch(function () { falha(new Error('Sem conexão com o servidor. Confira a internet e tente de novo.')); });
+      }
+      tenta();
+    });
+  }
+  window.apiFinanceiro = api;
+
   function enviar(p) {
-    if (!sessao()) { fila.push(p); pedeLogin(); return; }
-    fetch(CONFIG.API_URL, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ acao: 'chamar', fn: p.fn, args: p.args, sessao: sessao() })
-    }).then(function (r) { return r.json(); }).then(function (j) {
-      if (j.erro === 'sessao') { localStorage.removeItem('sessao'); fila.push(p); pedeLogin(); return; }
-      if (j.erro) { erro(p, j.msg || j.erro); return; }
-      if (p.ok) p.ok(j.dados, p.user);
-    }).catch(function () { erro(p, 'Sem conexão com o servidor. Confira a internet e tente de novo.'); });
+    Servidor.chamar(p.fn, p.args, api).then(function (d) { if (p.ok) p.ok(d, p.user); })
+      .catch(function (e) { erro(p, String(e && e.message || e)); });
   }
   function erro(p, msg) { if (p.falha) p.falha({ message: msg, toString: function () { return msg; } }, p.user); else console.error(msg); }
 
@@ -69,7 +81,7 @@
       localStorage.setItem('sessao', j.sessao);
       el('loginErro').textContent = '';
       el('loginTela').classList.remove('on'); pedindoLogin = false;
-      var f = fila; fila = []; f.forEach(enviar);
+      var f = esperando; esperando = []; f.forEach(function (t) { t(); });
     }).catch(function () { el('loginErro').textContent = 'Sem conexão com o servidor.'; });
   }
   window.sairDaConta = function () {

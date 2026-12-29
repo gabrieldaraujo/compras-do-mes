@@ -1,6 +1,6 @@
 // Guarda a tela do app para abrir mais rápido e sem internet. Sempre tenta a versão nova primeiro.
-var CACHE = 'compras-v1';
-var ARQUIVOS = ['./', 'index.html', 'config.js', 'ponte.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'favicon.png'];
+var CACHE = 'compras-v2';
+var ARQUIVOS = ['./', 'index.html', 'config.js', 'servidor.js', 'ponte.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'favicon.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }));
