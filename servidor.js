@@ -1127,19 +1127,34 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
   var VALIDADE = 60000, lote = null, lidoEm = {}, lendo = {};
   // Última cópia da planilha guardada no aparelho: ao abrir, a tela aparece na hora com ela
   // e é atualizada assim que o Google responder.
+  // Fica no IndexedDB do navegador (o armazenamento pequeno é dividido com o app do carro, no mesmo endereço).
   var GUARDA_DIAS = 7;
-  (function () {
-    try {
-      var g = JSON.parse(localStorage.getItem('copiaPlanilha') || 'null');
-      if (g && Date.now() - g.em < GUARDA_DIAS * 864e5) { foto = g.foto || {}; if (g.tz) info.tz = g.tz; if (g.nome) info.nome = g.nome; }
-    } catch (e) {}
-  })();
+  try { localStorage.removeItem('copiaPlanilha'); } catch (e) {}
+  function banco() {
+    return new Promise(function (ok, falha) {
+      var r = indexedDB.open('financeiro', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('copia'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { falha(r.error); };
+    });
+  }
+  var copiaPronta = (window.indexedDB ? banco().then(function (db) {
+    return new Promise(function (ok) {
+      var q = db.transaction('copia').objectStore('copia').get('planilha');
+      q.onsuccess = function () {
+        var g = q.result;
+        if (g && Date.now() - g.em < GUARDA_DIAS * 864e5 && !Object.keys(foto).length) { foto = g.foto || {}; if (g.tz) info.tz = g.tz; if (g.nome) info.nome = g.nome; }
+        ok();
+      };
+      q.onerror = function () { ok(); };
+    });
+  }) : Promise.resolve()).catch(function () {});
   var guardaTimer = null;
   function guarda() {
     clearTimeout(guardaTimer);
     guardaTimer = setTimeout(function () {
-      try { localStorage.setItem('copiaPlanilha', JSON.stringify({ em: Date.now(), tz: info.tz, nome: info.nome, foto: foto })); }
-      catch (e) { try { localStorage.removeItem('copiaPlanilha'); } catch (e2) {} }
+      if (!window.indexedDB) return;
+      var g = { em: Date.now(), tz: info.tz, nome: info.nome, foto: foto };
+      banco().then(function (db) { db.transaction('copia', 'readwrite').objectStore('copia').put(g, 'planilha'); }).catch(function () {});
     }, 300);
   }
   function pede(api, nomes) {
@@ -1206,6 +1221,7 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
 
   async function chamar(fn, args, api, aoTerPrevia) {
     if (!FUNCOES[fn]) throw new Error('Função não permitida: ' + fn);
+    await copiaPronta;
     if (aoTerPrevia) { var pv = previa(fn, args); if (pv !== undefined) { try { aoTerPrevia(pv); } catch (e) { console.error(e); } } }
     await carrega(api, conhecidas());
     var uuids = [];
@@ -1235,7 +1251,7 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
   }
 
   // chamado ao abrir o app: já busca tudo enquanto a tela monta
-  function esquecerTudo() { foto = {}; lidoEm = {}; try { localStorage.removeItem('copiaPlanilha'); } catch (e) {} }
+  function esquecerTudo() { foto = {}; lidoEm = {}; if (window.indexedDB) banco().then(function (db) { db.transaction('copia', 'readwrite').objectStore('copia').delete('planilha'); }).catch(function () {}); }
   function preparar(api) { return carrega(api, conhecidas()).catch(function () {}); }
 
   return { chamar: chamar, preparar: preparar, esquecerTudo: esquecerTudo, funcoes: PERMITIDAS.slice() };
