@@ -1,5 +1,5 @@
 // Guarda a tela do app para abrir mais rápido e sem internet. Sempre tenta a versão nova primeiro.
-var CACHE = 'compras-v2';
+var CACHE = 'compras-v3';
 var ARQUIVOS = ['./', 'index.html', 'config.js', 'servidor.js', 'ponte.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'favicon.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {

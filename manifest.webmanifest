@@ -1,6 +1,6 @@
 {
-  "name": "Compras do Mês",
-  "short_name": "Compras",
+  "name": "Financeiro",
+  "short_name": "Financeiro",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

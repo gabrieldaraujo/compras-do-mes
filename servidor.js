@@ -1111,17 +1111,47 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
   function lembradas(fn) { try { return JSON.parse(localStorage.getItem('abas:' + fn) || '[]'); } catch (e) { return []; } }
 
   // api(acao, dados) é o pedido ao servidor do Google (com login), feito pela ponte.
-  async function carrega(api, nomes, todas) {
-    var falta = nomes.filter(function (n) { return todas || !foto[n]; });
-    if (!falta.length) return;
-    var r = await api('ler', { abas: falta, soTamanho: SO_TAMANHO });
-    info.tz = r.tz || info.tz; info.nome = r.nome || info.nome;
-    falta.forEach(function (n) { var f = r.abas[n] || { existe: false, versao: 'x' }; f.so = SO_TAMANHO.indexOf(n) >= 0; foto[n] = f; });
+  // Leituras pedidas ao mesmo tempo (ex.: as 3 telas ao abrir) viram um pedido só, e cada aba lida
+  // é reaproveitada por alguns segundos. Gravar continua seguro: o servidor confere a versão de cada aba.
+  var VALIDADE = 20000, lote = null, lidoEm = {}, lendo = {};
+  function pede(api, nomes) {
+    if (!lote) {
+      lote = { nomes: [], p: null };
+      var este = lote;
+      este.p = new Promise(function (ok, falha) {
+        setTimeout(function () {
+          lote = null;
+          api('ler', { abas: este.nomes, soTamanho: SO_TAMANHO }).then(function (r) {
+            info.tz = r.tz || info.tz; info.nome = r.nome || info.nome;
+            var agora = Date.now();
+            este.nomes.forEach(function (n) { var f = r.abas[n] || { existe: false, versao: 'x' }; f.so = SO_TAMANHO.indexOf(n) >= 0; foto[n] = f; lidoEm[n] = agora; });
+            ok();
+          }, falha);
+        }, 15);
+      });
+    }
+    nomes.forEach(function (n) { if (lote.nomes.indexOf(n) < 0) lote.nomes.push(n); });
+    return lote.p;
   }
+  async function carrega(api, nomes, forca) {
+    var agora = Date.now(), espera = [], falta = [];
+    nomes.forEach(function (n) {
+      if (lendo[n]) espera.push(lendo[n]);
+      else if (forca || !foto[n] || agora - (lidoEm[n] || 0) > VALIDADE) falta.push(n);
+    });
+    if (falta.length) {
+      var p = pede(api, falta);
+      falta.forEach(function (n) { lendo[n] = p; });
+      p.then(limpa, limpa);
+      function limpa() { falta.forEach(function (n) { if (lendo[n] === p) delete lendo[n]; }); }
+      espera.push(p);
+    }
+    await Promise.all(espera);
+  }
+  function esquece(nomes) { nomes.forEach(function (n) { delete foto[n]; delete lidoEm[n]; }); }
 
   async function chamar(fn, args, api) {
     if (!FUNCOES[fn]) throw new Error('Função não permitida: ' + fn);
-    foto = {}; // sempre dados novos da planilha (o outro celular pode ter lançado algo)
     await carrega(api, lembradas(fn));
     var uuids = [];
     for (var tentativa = 0; tentativa < 12; tentativa++) {
@@ -1141,6 +1171,7 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
         Object.keys(run.tocadas).forEach(function (n) { if (!run.novas[n] || foto[n]) versoes[n] = foto[n] ? foto[n].versao : 'x'; });
         var g = await api('gravar', { versoes: versoes, ops: run.ops });
         if (g && g.mudou) { await carrega(api, usadas, true); continue; } // a planilha mudou no meio: refaz com os dados novos
+        esquece(Object.keys(run.tocadas)); // o que foi gravado é lido de novo na próxima vez
       }
       try { localStorage.setItem('abas:' + fn, JSON.stringify(usadas)); } catch (e) {}
       return res === undefined ? null : JSON.parse(JSON.stringify(res));
