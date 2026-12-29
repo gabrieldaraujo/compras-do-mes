@@ -1108,12 +1108,23 @@ var PERMITIDAS = ["appDados","appSalvar","appExcluir","appCategorias","appLerCup
 var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir, appCategorias: appCategorias, appLerCupom: appLerCupom, appPendencias: appPendencias, appResponder: appResponder, appImportar: appImportar, appImportacoes: appImportacoes, appDetectadas: appDetectadas, appConfirmarDet: appConfirmarDet, appDescartarDet: appDescartarDet};
   // =================== fim das funções do app ===================
 
-  function lembradas(fn) { try { return JSON.parse(localStorage.getItem('abas:' + fn) || '[]'); } catch (e) { return []; } }
+  // Abas que o app usa: as conhecidas + as que alguma função já pediu. Lidas todas num pedido só.
+  var PADRAO = ['Compras', 'Listas', 'Cartões', 'Detectadas', 'Importações'];
+  function conhecidas() {
+    var l = PADRAO.slice();
+    try { JSON.parse(localStorage.getItem('abas:todas') || '[]').forEach(function (n) { if (l.indexOf(n) < 0) l.push(n); }); } catch (e) {}
+    return l;
+  }
+  function anota(nomes) {
+    var l = conhecidas(), mudou = false;
+    nomes.forEach(function (n) { if (l.indexOf(n) < 0 && SO_TAMANHO.indexOf(n) < 0) { l.push(n); mudou = true; } });
+    if (mudou) try { localStorage.setItem('abas:todas', JSON.stringify(l.filter(function (n) { return PADRAO.indexOf(n) < 0; }))); } catch (e) {}
+  }
 
   // api(acao, dados) é o pedido ao servidor do Google (com login), feito pela ponte.
   // Leituras pedidas ao mesmo tempo (ex.: as 3 telas ao abrir) viram um pedido só, e cada aba lida
   // é reaproveitada por alguns segundos. Gravar continua seguro: o servidor confere a versão de cada aba.
-  var VALIDADE = 20000, lote = null, lidoEm = {}, lendo = {};
+  var VALIDADE = 60000, lote = null, lidoEm = {}, lendo = {};
   function pede(api, nomes) {
     if (!lote) {
       lote = { nomes: [], p: null };
@@ -1149,10 +1160,23 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
     await Promise.all(espera);
   }
   function esquece(nomes) { nomes.forEach(function (n) { delete foto[n]; delete lidoEm[n]; }); }
+  // Depois de gravar, a cópia local já é a planilha nova: guarda com a versão calculada aqui, do mesmo jeito
+  // que o servidor calcula. Se não bater (ex.: fórmula que mudou), a próxima gravação refaz com dados novos.
+  function atualizaDepoisDeGravar(nomes) {
+    nomes.forEach(function (n) {
+      var a = run.abas[n];
+      if (!a || a.so) { esquece([n]); return; }
+      var nr = a.getLastRow(), nc = a.getLastColumn();
+      var v = (nr && nc) ? a.getRange(1, 1, nr, nc).getValues().map(function (r) { return r.map(cod); }) : [];
+      var h = md5(new TextEncoder().encode(JSON.stringify(v))).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      foto[n] = { existe: true, n: nr, c: nc, v: v, versao: nr + ':' + nc + ':' + h, so: false };
+      lidoEm[n] = Date.now();
+    });
+  }
 
   async function chamar(fn, args, api) {
     if (!FUNCOES[fn]) throw new Error('Função não permitida: ' + fn);
-    await carrega(api, lembradas(fn));
+    await carrega(api, conhecidas());
     var uuids = [];
     for (var tentativa = 0; tentativa < 12; tentativa++) {
       run = { abas: {}, usadas: {}, tocadas: {}, novas: {}, ops: [], pend: null, uuids: uuids, u: 0 };
@@ -1171,13 +1195,16 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
         Object.keys(run.tocadas).forEach(function (n) { if (!run.novas[n] || foto[n]) versoes[n] = foto[n] ? foto[n].versao : 'x'; });
         var g = await api('gravar', { versoes: versoes, ops: run.ops });
         if (g && g.mudou) { await carrega(api, usadas, true); continue; } // a planilha mudou no meio: refaz com os dados novos
-        esquece(Object.keys(run.tocadas)); // o que foi gravado é lido de novo na próxima vez
+        atualizaDepoisDeGravar(Object.keys(run.tocadas));
       }
-      try { localStorage.setItem('abas:' + fn, JSON.stringify(usadas)); } catch (e) {}
+      anota(usadas);
       return res === undefined ? null : JSON.parse(JSON.stringify(res));
     }
     throw new Error('A planilha está mudando muito agora. Tente de novo em instantes.');
   }
 
-  return { chamar: chamar, funcoes: PERMITIDAS.slice() };
+  // chamado ao abrir o app: já busca tudo enquanto a tela monta
+  function preparar(api) { return carrega(api, conhecidas()).catch(function () {}); }
+
+  return { chamar: chamar, preparar: preparar, funcoes: PERMITIDAS.slice() };
 })();

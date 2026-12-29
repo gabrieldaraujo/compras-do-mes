@@ -25,6 +25,7 @@
     });
   }
   window.apiFinanceiro = api;
+  if (sessao() && window.Servidor) Servidor.preparar(api); // já busca a planilha enquanto a tela monta
 
   function enviar(p) {
     Servidor.chamar(p.fn, p.args, api).then(function (d) { if (p.ok) p.ok(d, p.user); })
