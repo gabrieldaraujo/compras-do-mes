@@ -1125,6 +1125,23 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
   // Leituras pedidas ao mesmo tempo (ex.: as 3 telas ao abrir) viram um pedido só, e cada aba lida
   // é reaproveitada por alguns segundos. Gravar continua seguro: o servidor confere a versão de cada aba.
   var VALIDADE = 60000, lote = null, lidoEm = {}, lendo = {};
+  // Última cópia da planilha guardada no aparelho: ao abrir, a tela aparece na hora com ela
+  // e é atualizada assim que o Google responder.
+  var GUARDA_DIAS = 7;
+  (function () {
+    try {
+      var g = JSON.parse(localStorage.getItem('copiaPlanilha') || 'null');
+      if (g && Date.now() - g.em < GUARDA_DIAS * 864e5) { foto = g.foto || {}; if (g.tz) info.tz = g.tz; if (g.nome) info.nome = g.nome; }
+    } catch (e) {}
+  })();
+  var guardaTimer = null;
+  function guarda() {
+    clearTimeout(guardaTimer);
+    guardaTimer = setTimeout(function () {
+      try { localStorage.setItem('copiaPlanilha', JSON.stringify({ em: Date.now(), tz: info.tz, nome: info.nome, foto: foto })); }
+      catch (e) { try { localStorage.removeItem('copiaPlanilha'); } catch (e2) {} }
+    }, 300);
+  }
   function pede(api, nomes) {
     if (!lote) {
       lote = { nomes: [], p: null };
@@ -1136,7 +1153,7 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
             info.tz = r.tz || info.tz; info.nome = r.nome || info.nome;
             var agora = Date.now();
             este.nomes.forEach(function (n) { var f = r.abas[n] || { existe: false, versao: 'x' }; f.so = SO_TAMANHO.indexOf(n) >= 0; foto[n] = f; lidoEm[n] = agora; });
-            ok();
+            guarda(); ok();
           }, falha);
         }, 15);
       });
@@ -1172,10 +1189,24 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
       foto[n] = { existe: true, n: nr, c: nc, v: v, versao: nr + ':' + nc + ':' + h, so: false };
       lidoEm[n] = Date.now();
     });
+    guarda();
   }
 
-  async function chamar(fn, args, api) {
+  var SO_LEITURA = ['appDados', 'appCategorias', 'appPendencias', 'appDetectadas', 'appImportacoes'];
+  // Roda a função sobre a cópia guardada, sem gravar nada (só para mostrar algo enquanto o Google responde).
+  function previa(fn, args) {
+    var faltando = conhecidas().some(function (n) { return !foto[n]; });
+    if (faltando || SO_LEITURA.indexOf(fn) < 0) return undefined;
+    var velhas = conhecidas().some(function (n) { return Date.now() - (lidoEm[n] || 0) > VALIDADE; });
+    if (!velhas) return undefined; // dados frescos: a resposta normal já vem na hora
+    run = { abas: {}, usadas: {}, tocadas: {}, novas: {}, ops: [], pend: null, uuids: [], u: 0 };
+    try { var r = FUNCOES[fn].apply(null, JSON.parse(JSON.stringify(args || []))); return run.pend ? undefined : JSON.parse(JSON.stringify(r === undefined ? null : r)); }
+    catch (e) { return undefined; }
+  }
+
+  async function chamar(fn, args, api, aoTerPrevia) {
     if (!FUNCOES[fn]) throw new Error('Função não permitida: ' + fn);
+    if (aoTerPrevia) { var pv = previa(fn, args); if (pv !== undefined) { try { aoTerPrevia(pv); } catch (e) { console.error(e); } } }
     await carrega(api, conhecidas());
     var uuids = [];
     for (var tentativa = 0; tentativa < 12; tentativa++) {
@@ -1204,7 +1235,8 @@ var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir,
   }
 
   // chamado ao abrir o app: já busca tudo enquanto a tela monta
+  function esquecerTudo() { foto = {}; lidoEm = {}; try { localStorage.removeItem('copiaPlanilha'); } catch (e) {} }
   function preparar(api) { return carrega(api, conhecidas()).catch(function () {}); }
 
-  return { chamar: chamar, preparar: preparar, funcoes: PERMITIDAS.slice() };
+  return { chamar: chamar, preparar: preparar, esquecerTudo: esquecerTudo, funcoes: PERMITIDAS.slice() };
 })();

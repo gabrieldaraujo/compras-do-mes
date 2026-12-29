@@ -28,7 +28,9 @@
   if (sessao() && window.Servidor) Servidor.preparar(api); // já busca a planilha enquanto a tela monta
 
   function enviar(p) {
-    Servidor.chamar(p.fn, p.args, api).then(function (d) { if (p.ok) p.ok(d, p.user); })
+    var mostrada = null; // a prévia (cópia guardada) aparece na hora; a resposta nova só redesenha se mudou algo
+    Servidor.chamar(p.fn, p.args, api, function (pv) { mostrada = JSON.stringify(pv); if (p.ok) p.ok(pv, p.user); })
+      .then(function (d) { if (p.ok && JSON.stringify(d) !== mostrada) p.ok(d, p.user); })
       .catch(function (e) { erro(p, String(e && e.message || e)); });
   }
   function erro(p, msg) { if (p.falha) p.falha({ message: msg, toString: function () { return msg; } }, p.user); else console.error(msg); }
@@ -87,6 +89,7 @@
   }
   window.sairDaConta = function () {
     localStorage.removeItem('sessao');
+    if (window.Servidor) Servidor.esquecerTudo();
     if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     location.reload();
   };
