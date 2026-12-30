@@ -1074,7 +1074,7 @@ var grafAberto = { lis: false, cat: false }, grafToque = {};
    + '.gcol div{flex:1;min-width:0;display:flex;align-items:flex-end;height:100%;cursor:pointer}'
    + '.gcol i{display:block;width:100%;background:var(--g1);border-radius:3px 3px 0 0;min-height:0}.gcol div.sel i{background:var(--g1f)}'
    + '.geixo{display:flex;justify-content:space-between;font-size:11px;color:#7a8396;margin-top:3px}'
-   + '.gh{display:grid;grid-template-columns:38% 1fr auto;gap:6px;align-items:center;font-size:12px;margin:5px 0;cursor:pointer}'
+   + '.gh{display:grid;grid-template-columns:38% 1fr auto;gap:6px;align-items:center;font-size:12px;margin:5px 0}'
    + '.gh span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gh .tr{height:10px;position:relative}'
    + '.gh .tr i{position:absolute;left:0;top:0;height:10px;background:var(--g1);border-radius:0 4px 4px 0}'
    + '.gh .tr i.ant{top:11px;height:5px;background:var(--gant)}.gh.dupla .tr{height:16px}.gh b{white-space:nowrap}'
@@ -1098,8 +1098,7 @@ function grafBarras(lista, notaId, comAnt){
   var max = 0; lista.forEach(function(x){ max = Math.max(max, x[1], comAnt ? (x[2] || 0) : 0); });
   return lista.map(function(x){
     var p = max > 0 ? Math.max(0, x[1] / max * 100) : 0, pa = comAnt && max > 0 ? Math.max(0, (x[2] || 0) / max * 100) : 0;
-    var dica = x[0] + ': ' + brl(x[1]) + (comAnt ? ' · mês anterior ' + brl(x[2] || 0) : '');
-    return '<div class="gh'+(comAnt ? ' dupla' : '')+'" onclick="grafMostra(\''+notaId+'\', this.dataset.d)" data-d="'+esc(dica)+'"><span>'+esc(x[0])+'</span>' +
+    return '<div class="gh'+(comAnt ? ' dupla' : '')+'"><span>'+esc(x[0])+'</span>' +
       '<div class="tr"><i style="width:'+p.toFixed(1)+'%"></i>'+(comAnt ? '<i class="ant" style="width:'+pa.toFixed(1)+'%"></i>' : '')+'</div><b>'+brl(x[1])+'</b></div>';
   }).join('');
 }
@@ -1114,8 +1113,8 @@ function grafLis(r){
   var el = document.getElementById('grafLis'); if (!el || !r) return;
   var h = grafCab('lis');
   if (grafAberto.lis) {
-    h += '<div class="gtit">Por categoria</div>' + grafBarras(r.porCat || [], 'gnCat') + '<div class="gnota" id="gnCat"></div>';
-    h += '<div class="gtit">Por forma de pagamento</div>' + grafBarras(r.porPag || [], 'gnPag') + '<div class="gnota" id="gnPag"></div>';
+    h += '<div class="gtit">Por categoria</div>' + grafBarras(r.porCat || [], 'gnCat');
+    h += '<div class="gtit">Por forma de pagamento</div>' + grafBarras(r.porPag || [], 'gnPag');
   }
   el.innerHTML = h;
 }
@@ -1136,7 +1135,7 @@ desenhaCat = function(){
     var cats = r.cats.filter(function(x){ return !/^investiment/i.test(x.nome); }).map(function(x){ return [x.nome, x.v, x.ant]; });
     h += '<div class="gtit">Este mês × mês anterior, por categoria</div>' +
       '<div class="gleg" style="margin:0 0 6px"><span><i style="background:var(--g1)"></i>Este mês</span><span><i style="background:var(--gant)"></i>Mês anterior</span></div>' +
-      grafBarras(cats, 'gnCmp', true) + '<div class="gnota" id="gnCmp">Toque numa categoria para ver os valores.</div>';
+      grafBarras(cats, 'gnCmp', true);
   }
   c.innerHTML = h;
   var primeiro = tela.querySelector('.card');
