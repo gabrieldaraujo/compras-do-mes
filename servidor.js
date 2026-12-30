@@ -565,6 +565,7 @@ var appDados = function appDados(mesIso) {
   var linhas = n < 2 ? [] : s.getRange(2, 1, n - 1, 10).getValues();
   var total = 0, porCat = {}, porPag = {}, porQuem = { Gabriel: 0, Martha: 0 }, lista = [], memoria = {}, invest = 0;
   linhas.forEach(function (r) {
+    r = r.slice(); r[6] = pagReal_(r[6], r[3]);
     var dn = normApp_(r[3]); if (dn && r[4]) memoria[dn] = txt_(r[4]);
     var ym = anoMes_(r[1], tz) || anoMes_(r[0], tz);
     if (!ym || ym.y !== y || ym.m !== m) return;
@@ -649,6 +650,11 @@ var appExcluir = function appExcluir(id, mesIso) {
   }
   return appDados(mesIso);
 };
+var pagReal_ = function pagReal_(pag, desc) {
+  pag = txt_(pag);
+  if (/^cart[aã]o de d[eé]bito$/i.test(pag) && /d[eé]bito (autom[aá]tico|em conta)/i.test(txt_(desc))) return 'Débito automático';
+  return pag;
+};
 var APP_PLANILHA_ID = "";
 var ABA_COMPRAS = "Compras";
 var CAB_COMPRAS = ["Data","Mês","Lançado por","Descrição","Categoria","Valor","Pagamento","Para quem","Registrado em","ID"];
@@ -692,8 +698,8 @@ var appCategorias = function appCategorias(mesIso) {
     if (txt_(r[6]) === 'Cartão de crédito') return;
     var v = num_(r[5]); if (!v) return;
     var ok = soma(anoMes_(r[1], tz) || anoMes_(r[0], tz), txt_(r[4]), v,
-      { d: dia(r[0]), desc: txt_(r[3]), v: v, o: /^ticket/i.test(txt_(r[6])) ? 'Ticket alimentação (Martha)' : txt_(r[6]) + ' · ' + txt_(r[2]) });
-    if (ok) { tot.outros += v; var pg = txt_(r[6]) || 'Outro';
+      { d: dia(r[0]), desc: txt_(r[3]), v: v, o: /^ticket/i.test(txt_(r[6])) ? 'Ticket alimentação (Martha)' : pagReal_(r[6], r[3]) + ' · ' + txt_(r[2]) });
+    if (ok) { tot.outros += v; var pg = pagReal_(r[6], r[3]) || 'Outro';
       forma(pg, /^ticket/i.test(pg) ? 'Martha' : txt_(r[2]), v, /^investiment/i.test(txt_(r[4]))); }
   });
 

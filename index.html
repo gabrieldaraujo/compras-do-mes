@@ -414,7 +414,8 @@ function preencher(){
   else if ((n = tira(/\s(?:no |por |via |em |com )?(?:d[eé]bito (?:em conta )?autom[aá]tico|d[eé]b(?:ito)?\.? auto)\b/i))) pag = 'Débito automático';
   else if ((n = tira(/\s(?:no |em |com )?(?:dinheiro|esp[eé]cie|cash)\b/i))) pag = 'Dinheiro';
   else if ((n = tira(/\s(?:no |com |pelo |via )?(?:o )?(?:ticket|vale)(?:[ -](?:alimenta[cç][aã]o|refei[cç][aã]o))?\b/i))) pag = 'Ticket alimentação';
-  else if ((n = tira(/\s(?:no |com |pelo |em )?(?:cart[aã]o de )?d[eé]bito(?: em conta)?\b/i))) pag = 'Cartão de débito';
+  else if ((n = tira(/\s(?:no |com |pelo |em |por |via )?d[eé]bito (?:autom[aá]tico|em conta)\b/i))) pag = 'Débito automático';
+  else if ((n = tira(/\s(?:no |com |pelo |em )?(?:cart[aã]o de )?d[eé]bito\b/i))) pag = 'Cartão de débito';
   else if ((n = tira(/\s(?:no |com |pelo )?(?:cart[aã]o(?: de cr[eé]dito)?|cr[eé]dito)(?: d[oa])?(?:\s+(?:gabriel|martha|marta))?\b/i))) pag = 'Cartão de crédito';
   if (pag){ document.getElementById('pag').value = pag; achou.push(pag); }
   // para quem
