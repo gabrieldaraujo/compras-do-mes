@@ -496,6 +496,8 @@ function difCat(v, ant){
   return '<span class="'+(p>0?'up':'dw')+'">'+(p>0?'▲ ':'▼ ')+Math.abs(p).toFixed(0)+'%</span>';
 }
 function abreCat(i){ catAberta[i] = !catAberta[i]; desenhaCat(); }
+var formaAberta = {};
+function abreForma(k){ formaAberta[k] = !formaAberta[k]; desenhaCat(); }
 function desenhaCat(){
   var r = catDados, t = r.tot, h = '';
   var sem = t.total - t.invest, semAnt = t.ant - t.investAnt;
@@ -503,10 +505,20 @@ function desenhaCat(){
   h += '<div class="card"><h2>Quanto saiu este mês <small>(cartões + app)</small></h2>';
   h += '<div class="kp"><div><small>Gastos sem investimentos</small><b>'+brl(sem)+'</b>'+difCat(sem, semAnt)+'</div>';
   h += '<div><small>Total do mês</small><b>'+brl(t.total)+'</b></div></div>';
-  h += '<div class="lin"><span>Fatura Cartão Gabriel</span><b>'+brl(t.fatG)+'</b></div>';
-  h += '<div class="lin"><span>Fatura Cartão Martha</span><b>'+brl(t.fatM)+'</b></div>';
-  h += '<div class="lin"><span>Pix / boleto / débito / ticket</span><b>'+brl(t.outros)+'</b></div>';
-  if (t.invest) h += '<div class="lin"><span>Investimentos</span><b>'+brl(t.invest)+'</b></div>';
+  function linForma(f, k) {
+    var ab = formaAberta[k], x = '<div class="lin" onclick="abreForma(\''+k+'\')"><span>'+(ab ? '▾ ' : '▸ ')+esc(f.nome)+'</span><b>'+brl(f.v)+'</b></div>';
+    if (ab) x += '<div class="its">' + f.partes.map(function(p){ return '<div class="lin"><span><small>'+esc(p[0])+'</small></span><small>'+brl(p[1])+'</small></div>'; }).join('') + '</div>';
+    return x;
+  }
+  if (r.formas) {
+    r.formas.forEach(function(f){ h += linForma(f, 'f:' + f.nome); });
+    if (r.investForma && Math.abs(r.investForma.v) > 0.004) h += linForma(r.investForma, 'inv');
+  } else {
+    h += '<div class="lin"><span>Fatura Cartão Gabriel</span><b>'+brl(t.fatG)+'</b></div>';
+    h += '<div class="lin"><span>Fatura Cartão Martha</span><b>'+brl(t.fatM)+'</b></div>';
+    h += '<div class="lin"><span>Pix / boleto / débito / ticket</span><b>'+brl(t.outros)+'</b></div>';
+    if (t.invest) h += '<div class="lin"><span>Investimentos</span><b>'+brl(t.invest)+'</b></div>';
+  }
   h += '<div class="lin"><span>Mês anterior (sem investimentos)</span><b>'+brl(semAnt)+'</b></div></div>';
   var max = 0; r.cats.forEach(function(c){ if (c.v > max && !/^investiment/i.test(c.nome)) max = c.v; });
   h += '<div class="card"><h2>Categorias <small>(toque para ver os itens)</small></h2>';
@@ -1127,7 +1139,9 @@ desenhaCat = function(){
   var c = document.createElement('div'); c.className = 'card gcard';
   var h = grafCab('cat');
   if (grafAberto.cat) {
-    var t = r.tot, partes = [['Fatura Cartão Gabriel', t.fatG, 'var(--g1)'], ['Fatura Cartão Martha', t.fatM, 'var(--g2)'], ['Pix / boleto / débito / ticket', t.outros, 'var(--g3)']];
+    var t = r.tot, cred = { Gabriel: 0, Martha: 0 }, demais = 0;
+    (r.formas || []).forEach(function(f){ if (f.nome === 'Cartão de crédito') f.partes.forEach(function(p){ cred[p[0]] = (cred[p[0]] || 0) + p[1]; }); else demais += f.v; });
+    var partes = [['Cartão de crédito Gabriel', cred.Gabriel, 'var(--g1)'], ['Cartão de crédito Martha', cred.Martha, 'var(--g2)'], ['Pix, boleto, débito e outros', demais, 'var(--g3)']];
     var soma = partes.reduce(function(s, x){ return s + Math.max(0, x[1]); }, 0);
     h += '<div class="gtit">De onde veio o gasto</div><div class="gpilha">' + partes.map(function(x){
       return soma > 0 && x[1] > 0 ? '<i style="flex:'+x[1].toFixed(2)+';background:'+x[2]+'"></i>' : ''; }).join('') + '</div>' +

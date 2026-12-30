@@ -670,13 +670,21 @@ var appCategorias = function appCategorias(mesIso) {
     if (ym.y === ya && ym.m === ma) { cat(nome).ant += v; tot.ant += v; if (inv) tot.investAnt += v; }
   }
   function dia(d) { return (d instanceof Date) ? Utilities.formatDate(d, tz, 'dd/MM') : ''; }
+  // por forma de pagamento, com a origem (quem pagou / qual cartão); investimentos ficam à parte
+  var formas = {}, invest = { nome: 'Investimentos', v: 0, partes: {} };
+  function forma(nome, origem, v, inv) {
+    var f = inv ? invest : (formas[nome] || (formas[nome] = { nome: nome, v: 0, partes: {} }));
+    var o = inv ? nome + (origem ? ' · ' + origem : '') : (origem || 'Outro');
+    f.v += v; f.partes[o] = (f.partes[o] || 0) + v;
+  }
 
   var sc = ss.getSheetByName('Cartões'), n = sc.getLastRow();
   if (n > 1) sc.getRange(2, 1, n - 1, 9).getValues().forEach(function (r) {
     var v = num_(r[5]); if (!v) return;
     var obs = txt_(r[8]); if (/^(nubank|ita[uú]( gold)?|#\w+!?)$/i.test(obs)) obs = ''; // nome do banco não é comentário
     var ok = soma(anoMes_(r[0], tz), txt_(r[4]), v, { d: dia(r[2]), desc: txt_(r[3]), v: v, o: txt_(r[1]) + (txt_(r[6]) ? ' · ' + txt_(r[6]) : ''), obs: obs });
-    if (ok) { if (txt_(r[1]) === 'Cartão Martha') tot.fatM += v; else tot.fatG += v; }
+    if (ok) { if (txt_(r[1]) === 'Cartão Martha') tot.fatM += v; else tot.fatG += v;
+      forma('Cartão de crédito', txt_(r[1]) === 'Cartão Martha' ? 'Martha' : 'Gabriel', v, /^investiment/i.test(txt_(r[4]))); }
   });
 
   var sp = abaCompras_(ss); n = sp.getLastRow();
@@ -685,7 +693,8 @@ var appCategorias = function appCategorias(mesIso) {
     var v = num_(r[5]); if (!v) return;
     var ok = soma(anoMes_(r[1], tz) || anoMes_(r[0], tz), txt_(r[4]), v,
       { d: dia(r[0]), desc: txt_(r[3]), v: v, o: /^ticket/i.test(txt_(r[6])) ? 'Ticket alimentação (Martha)' : txt_(r[6]) + ' · ' + txt_(r[2]) });
-    if (ok) tot.outros += v;
+    if (ok) { tot.outros += v; var pg = txt_(r[6]) || 'Outro';
+      forma(pg, /^ticket/i.test(pg) ? 'Martha' : txt_(r[2]), v, /^investiment/i.test(txt_(r[4]))); }
   });
 
   var lista = Object.keys(cats).map(function (k) { return cats[k]; })
@@ -693,7 +702,10 @@ var appCategorias = function appCategorias(mesIso) {
   lista.forEach(function (c) { c.itens.sort(function (a, b) { return b.v - a.v; }); });
   function inv(c) { return /^investiment/i.test(c.nome) ? 1 : 0; } // investimentos por último
   lista.sort(function (a, b) { return inv(a) - inv(b) || b.v - a.v || b.ant - a.ant; });
-  return { mes: mes, tot: tot, cats: lista };
+  function lista_(f) { return { nome: f.nome, v: f.v, partes: Object.keys(f.partes).map(function (k) { return [k, f.partes[k]]; }).sort(function (a, b) { return b[1] - a[1]; }) }; }
+  var fs = Object.keys(formas).map(function (k) { return lista_(formas[k]); }).filter(function (f) { return Math.abs(f.v) > 0.004; })
+    .sort(function (a, b) { return b.v - a.v; });
+  return { mes: mes, tot: tot, cats: lista, formas: fs, investForma: lista_(invest) };
 };
 var autorizarCupom = function autorizarCupom() { // rode 1x no editor
   DocumentApp.getActiveDocument();
