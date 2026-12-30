@@ -1170,4 +1170,6 @@ setTimeout(function(){
   var a = ''; try { a = sessionStorage.getItem('abaAtual') || ''; } catch (e) {}
   if (['lis', 'cat', 'pen'].indexOf(a) >= 0) mostraAba(a);
 }, 0);
+// Saiu do app (trocou de app, bloqueou a tela): volta a ocultar os valores
+document.addEventListener('visibilitychange', function(){ if (document.hidden && !oculto) alternaOculto(); });
 </script></body></html>
