@@ -1114,20 +1114,7 @@ function grafLis(r){
   var el = document.getElementById('grafLis'); if (!el || !r) return;
   var h = grafCab('lis');
   if (grafAberto.lis) {
-    var y = Number(r.mes.slice(0,4)), m = Number(r.mes.slice(5,7)), dias = new Date(y, m, 0).getDate(), porDia = [];
-    for (var i = 0; i < dias; i++) porDia.push(0);
-    (r.ultimas || []).forEach(function(u){
-      if (/^investiment/i.test(u.cat) || !u.iso || u.iso.slice(0,7) !== r.mes) return;
-      porDia[Number(u.iso.slice(8,10)) - 1] += Number(u.valor) || 0;
-    });
-    var max = Math.max.apply(null, porDia.concat([0]));
-    h += '<div class="gtit">Gastos por dia</div><div class="gcol">' + porDia.map(function(v, i){
-      var d = ('0'+(i+1)).slice(-2) + '/' + r.mes.slice(5,7);
-      return '<div onclick="grafMostra(\'gnDia\', this.dataset.d); document.querySelectorAll(\'.gcol div.sel\').forEach(function(x){x.classList.remove(\'sel\')}); this.classList.add(\'sel\')" data-d="'+d+': '+brl(v)+'">' +
-        '<i style="height:'+(max > 0 ? (v / max * 100).toFixed(1) : 0)+'%"></i></div>';
-    }).join('') + '</div><div class="geixo"><span>1</span><span>'+Math.round(dias/2)+'</span><span>'+dias+'</span></div>' +
-      '<div class="gnota" id="gnDia">Toque numa barra para ver o dia.</div>';
-    h += '<div class="gtit">Por categoria</div>' + grafBarras(grafTopo(r.porCat || [], 8), 'gnCat') + '<div class="gnota" id="gnCat"></div>';
+    h += '<div class="gtit">Por categoria</div>' + grafBarras(r.porCat || [], 'gnCat') + '<div class="gnota" id="gnCat"></div>';
     h += '<div class="gtit">Por forma de pagamento</div>' + grafBarras(r.porPag || [], 'gnPag') + '<div class="gnota" id="gnPag"></div>';
   }
   el.innerHTML = h;
@@ -1149,7 +1136,7 @@ desenhaCat = function(){
     var cats = r.cats.filter(function(x){ return !/^investiment/i.test(x.nome); }).map(function(x){ return [x.nome, x.v, x.ant]; });
     h += '<div class="gtit">Este mês × mês anterior, por categoria</div>' +
       '<div class="gleg" style="margin:0 0 6px"><span><i style="background:var(--g1)"></i>Este mês</span><span><i style="background:var(--gant)"></i>Mês anterior</span></div>' +
-      grafBarras(grafTopo(cats, 10), 'gnCmp', true) + '<div class="gnota" id="gnCmp">Toque numa categoria para ver os valores.</div>';
+      grafBarras(cats, 'gnCmp', true) + '<div class="gnota" id="gnCmp">Toque numa categoria para ver os valores.</div>';
   }
   c.innerHTML = h;
   var primeiro = tela.querySelector('.card');
