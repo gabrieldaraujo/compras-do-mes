@@ -1155,4 +1155,11 @@ desenhaCat = function(){
   var primeiro = tela.querySelector('.card');
   tela.insertBefore(c, primeiro ? primeiro.nextSibling : tela.firstChild);
 };
+// Ao atualizar a página, volta para a aba em que estava (só enquanto o app está aberto)
+var _mostraAbaG = mostraAba;
+mostraAba = function(a){ _mostraAbaG(a); try { sessionStorage.setItem('abaAtual', a); } catch (e) {} };
+setTimeout(function(){
+  var a = ''; try { a = sessionStorage.getItem('abaAtual') || ''; } catch (e) {}
+  if (['lis', 'cat', 'pen'].indexOf(a) >= 0) mostraAba(a);
+}, 0);
 </script></body></html>
