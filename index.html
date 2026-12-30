@@ -191,8 +191,8 @@ body.escuro .up{color:#ff7a7a}body.escuro .dw{color:#5fd38a}
 </div>
 <div id="telaLis" style="display:none">
 
-<div class="card"><h2>Lançado no app, por categoria</h2><div id="cats"></div></div>
-<div class="card"><h2>Por forma de pagamento <small>(toque para filtrar)</small></h2><div id="pags"></div></div>
+<div class="card"><h2>Lançado no app, por categoria <small>(toque para ver os itens)</small></h2><div id="cats"></div></div>
+<div class="card"><h2>Por forma de pagamento <small>(toque para ver os itens)</small></h2><div id="pags"></div></div>
 <div class="card" id="cardUlt"><h2>Lançamentos <small>(toque para editar)</small></h2><div id="ult"></div></div>
 </div>
 <div id="telaCat" style="display:none"></div>
@@ -205,6 +205,33 @@ function filtraPag(p, rola){
   if (rola) document.getElementById('cardUlt').scrollIntoView({behavior: 'smooth'});
 }
 function filtraCat(c){ filtro.cat = c; renderLista(estado.ult); }
+// "Lançado no app, por categoria" e "Por forma de pagamento": tocar abre os lançamentos logo abaixo
+var grupoAberto = {};
+function abreGrupo(k){ grupoAberto[k] = !grupoAberto[k]; if (estado.ult) desenhaGrupos(estado.ult); }
+function itensGrupo(L){
+  if (!L.length) return '<div class="its"><div class="resumo">Nada neste mês.</div></div>';
+  return '<div class="its">' + L.map(function(u){
+    return '<div class="it" onclick="editar(\'' + esc(u.id) + '\')"><div class="d"><b>' + esc(u.desc) + '</b><small>' + esc(u.data) + ' · ' +
+      esc(u.pag) + (u.quem ? ' · ' + esc(u.quem) : '') + '</small></div><div></div><div class="v">' + brl(u.valor) + '</div></div>';
+  }).join('') + '</div>';
+}
+function desenhaGrupos(r){
+  var L = r.ultimas || [];
+  function linha(k, nome, valor, filtroFn, pequeno){
+    var aberto = grupoAberto[k], h = '<div class="lin" onclick="abreGrupo(\'' + esc(k) + '\')"><span>' + (aberto ? '▾ ' : '▸ ') +
+      (pequeno ? '<small>' + esc(nome) + '</small>' : esc(nome)) + '</span>' + (pequeno ? '<small>' + brl(valor) + '</small>' : '<b>' + brl(valor) + '</b>') + '</div>';
+    if (aberto) h += itensGrupo(L.filter(filtroFn).sort(function(a, b){ return b.valor - a.valor; }));
+    return h;
+  }
+  var h = r.porCat.length ? r.porCat.map(function(c){
+    return linha('c:' + c[0], c[0], c[1], function(u){ return (u.cat || 'Sem categoria') === c[0] && !/^investiment/i.test(u.cat); });
+  }).join('') : '<small>Nenhuma compra neste mês.</small>';
+  if (r.invest > 0) h += linha('c:inv', 'Investimentos (fora do total)', r.invest, function(u){ return /^investiment/i.test(u.cat); }, true);
+  document.getElementById('cats').innerHTML = h;
+  document.getElementById('pags').innerHTML = r.porPag.length ? r.porPag.map(function(c){
+    return linha('p:' + c[0], c[0], c[1], function(u){ return (u.pag || 'Outro') === c[0] && !/^investiment/i.test(u.cat); });
+  }).join('') : '<small>Nenhuma compra neste mês.</small>';
+}
 function renderLista(r){
   var L = r.ultimas || [], pags = [], cats = [];
   L.forEach(function(u){
@@ -309,11 +336,7 @@ function render(r){
     r.categorias.forEach(function(c){ var o=document.createElement('option'); o.textContent=c; if(c===ult) o.selected=true; sel.appendChild(o); });
   }
   if (!document.getElementById('data').value) document.getElementById('data').value = r.hoje;
-  document.getElementById('cats').innerHTML = r.porCat.length ? r.porCat.map(function(c){
-    return '<div class="lin"><span>'+esc(c[0])+'</span><b>'+brl(c[1])+'</b></div>'; }).join('') : '<small>Nenhuma compra neste mês.</small>';
-  if (r.invest > 0) document.getElementById('cats').innerHTML += '<div class="lin"><span><small>Investimentos (fora do total)</small></span><small>'+brl(r.invest)+'</small></div>';
-  document.getElementById('pags').innerHTML = r.porPag.length ? r.porPag.map(function(c){
-    return '<div class="lin" onclick="filtraPag(\''+esc(c[0])+'\',1)"><span>'+esc(c[0])+'</span><b>'+brl(c[1])+'</b></div>'; }).join('') : '<small>Nenhuma compra neste mês.</small>';
+  desenhaGrupos(r); // Parte6: categorias e formas de pagamento, que abrem a lista ao tocar
   renderLista(r);
 }
 function falha(e){ msg('Erro: ' + (e && e.message ? e.message : e), false); document.getElementById('btn').disabled=false; }
