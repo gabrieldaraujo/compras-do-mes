@@ -508,7 +508,14 @@ function desenhaCat(){
   h += '<div><small>Total do mês</small><b>'+brl(t.total)+'</b></div></div>';
   function linForma(f, k) {
     var ab = formaAberta[k], x = '<div class="lin" onclick="abreForma(\''+k+'\')"><span>'+(ab ? '▾ ' : '▸ ')+esc(f.nome)+'</span><b>'+brl(f.v)+'</b></div>';
-    if (ab) x += '<div class="its">' + f.partes.map(function(p){ return '<div class="lin"><span><small>'+esc(p[0])+'</small></span><small>'+brl(p[1])+'</small></div>'; }).join('') + '</div>';
+    if (ab) x += '<div class="its">' + f.partes.map(function(p){
+      var kp = k + '|' + p[0], abp = formaAberta[kp], y = '<div class="lin" onclick="abreForma(this.dataset.k)" data-k="'+esc(kp)+'"><span><small>'+(p[2] ? (abp ? '▾ ' : '▸ ') : '')+esc(p[0])+'</small></span><small>'+brl(p[1])+'</small></div>';
+      if (abp && p[2]) p[2].forEach(function(x){
+        y += '<div class="it"' + (x.obs ? ' onclick="this.classList.toggle(\'ab\')"' : '') + '><div class="d"><b>'+esc(x.desc)+'</b><small>'+esc(x.d)+' · '+esc(x.c)+'</small>' +
+          (x.obs ? '<small class="obs">💬 '+esc(x.obs)+'</small>' : '') + '</div><div></div><div class="v">'+brl(x.v)+'</div></div>';
+      });
+      return y;
+    }).join('') + '</div>';
     return x;
   }
   if (r.formas) {
