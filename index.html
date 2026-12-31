@@ -207,6 +207,10 @@ function filtraPag(p, rola){
 function filtraCat(c){ filtro.cat = c; renderLista(estado.ult); }
 // "Lançado no app, por categoria" e "Por forma de pagamento": tocar abre os lançamentos logo abaixo
 var grupoAberto = {};
+// porcentagem do total e barra proporcional ao maior item (usadas também em Pagamentos do mês)
+function refG(lista){ var tot = 0, max = 0; (lista || []).forEach(function(x){ var v = Array.isArray(x) ? x[1] : x; if (v > 0) { tot += v; max = Math.max(max, v); } }); return {tot: tot, max: max}; }
+function pctTxt(v, tot){ if (!(tot > 0) || !(v > 0)) return ''; var p = v / tot * 100; return ' <small class="pc">' + (p < 1 ? '<1' : p.toFixed(0)) + '%</small>'; }
+function barraG(v, max){ var p = max > 0 ? Math.min(100, Math.max(0, v / max * 100)) : 0; return '<div class="bar gb"><i style="width:' + p.toFixed(1) + '%"></i></div>'; }
 function abreGrupo(k){ grupoAberto[k] = !grupoAberto[k]; if (estado.ult) desenhaGrupos(estado.ult); }
 function itensGrupo(L){
   if (!L.length) return '<div class="its"><div class="resumo">Nada neste mês.</div></div>';
@@ -217,19 +221,21 @@ function itensGrupo(L){
 }
 function desenhaGrupos(r){
   var L = r.ultimas || [];
-  function linha(k, nome, valor, filtroFn, pequeno){
+  function linha(k, nome, valor, filtroFn, pequeno, ref){
     var aberto = grupoAberto[k], h = '<div class="lin" onclick="abreGrupo(\'' + esc(k) + '\')"><span>' + (aberto ? '▾ ' : '▸ ') +
-      (pequeno ? '<small>' + esc(nome) + '</small>' : esc(nome)) + '</span>' + (pequeno ? '<small>' + brl(valor) + '</small>' : '<b>' + brl(valor) + '</b>') + '</div>';
+      (pequeno ? '<small>' + esc(nome) + '</small>' : esc(nome)) + '</span>' + (pequeno ? '<small>' + brl(valor) + '</small>' : '<b>' + brl(valor) + pctTxt(valor, ref && ref.tot) + '</b>') + '</div>';
+    if (ref) h += barraG(valor, ref.max);
     if (aberto) h += itensGrupo(L.filter(filtroFn).sort(function(a, b){ return b.valor - a.valor; }));
     return h;
   }
+  var rc = refG(r.porCat), rp = refG(r.porPag);
   var h = r.porCat.length ? r.porCat.map(function(c){
-    return linha('c:' + c[0], c[0], c[1], function(u){ return (u.cat || 'Sem categoria') === c[0] && !/^investiment/i.test(u.cat); });
+    return linha('c:' + c[0], c[0], c[1], function(u){ return (u.cat || 'Sem categoria') === c[0] && !/^investiment/i.test(u.cat); }, false, rc);
   }).join('') : '<small>Nenhuma compra neste mês.</small>';
   if (r.invest > 0) h += linha('c:inv', 'Investimentos (fora do total)', r.invest, function(u){ return /^investiment/i.test(u.cat); }, true);
   document.getElementById('cats').innerHTML = h;
   document.getElementById('pags').innerHTML = r.porPag.length ? r.porPag.map(function(c){
-    return linha('p:' + c[0], c[0], c[1], function(u){ return (u.pag || 'Outro') === c[0] && !/^investiment/i.test(u.cat); });
+    return linha('p:' + c[0], c[0], c[1], function(u){ return (u.pag || 'Outro') === c[0] && !/^investiment/i.test(u.cat); }, false, rp);
   }).join('') : '<small>Nenhuma compra neste mês.</small>';
 }
 function renderLista(r){
@@ -509,7 +515,8 @@ function desenhaCat(){
   h += '<div class="kp"><div><small>Gastos sem investimentos</small><b>'+brl(sem)+'</b>'+difCat(sem, semAnt)+'</div>';
   h += '<div><small>Total do mês</small><b>'+brl(t.total)+'</b></div></div>';
   function linForma(f, k) {
-    var ab = formaAberta[k], x = '<div class="lin" onclick="abreForma(\''+k+'\')"><span>'+(ab ? '▾ ' : '▸ ')+esc(f.nome)+'</span><b>'+brl(f.v)+'</b></div>';
+    var ab = formaAberta[k], x = '<div class="lin" onclick="abreForma(\''+k+'\')"><span>'+(ab ? '▾ ' : '▸ ')+esc(f.nome)+'</span><b>'+brl(f.v)+(k === 'inv' ? '' : pctTxt(f.v, rf.tot))+'</b></div>';
+    if (k !== 'inv') x += barraG(f.v, rf.max);
     if (ab) x += '<div class="its">' + f.partes.map(function(p){
       var kp = k + '|' + p[0], abp = formaAberta[kp], y = '<div class="lin" onclick="abreForma(this.dataset.k)" data-k="'+esc(kp)+'"><span><small>'+(p[2] ? (abp ? '▾ ' : '▸ ') : '')+esc(p[0])+'</small></span><small>'+brl(p[1])+'</small></div>';
       if (abp && p[2]) p[2].forEach(function(x){
@@ -520,6 +527,7 @@ function desenhaCat(){
     }).join('') + '</div>';
     return x;
   }
+  var rf = refG((r.formas || []).map(function(f){ return f.v; }));
   if (r.formas) {
     r.formas.forEach(function(f){ h += linForma(f, 'f:' + f.nome); });
     if (r.investForma && Math.abs(r.investForma.v) > 0.004) h += linForma(r.investForma, 'inv');
@@ -530,12 +538,12 @@ function desenhaCat(){
     if (t.invest) h += '<div class="lin"><span>Investimentos</span><b>'+brl(t.invest)+'</b></div>';
   }
   h += '<div class="lin"><span>Mês anterior (sem investimentos)</span><b>'+brl(semAnt)+'</b></div></div>';
-  var max = 0; r.cats.forEach(function(c){ if (c.v > max && !/^investiment/i.test(c.nome)) max = c.v; });
+  var max = 0, totC = 0; r.cats.forEach(function(c){ if (!/^investiment/i.test(c.nome) && c.v > 0) { totC += c.v; if (c.v > max) max = c.v; } });
   h += '<div class="card"><h2>Categorias <small>(toque para ver os itens)</small></h2>';
   if (!r.cats.length) h += '<div class="resumo">Nenhum gasto neste mês ainda.</div>';
   r.cats.forEach(function(c, i){
     var pct = (max > 0 && !/^investiment/i.test(c.nome)) ? Math.min(100, Math.max(0, c.v / max * 100)) : 0;
-    h += '<div class="ct" onclick="abreCat('+i+')"><div class="ctl"><span class="cn">'+esc(c.nome)+'</span><b>'+brl(c.v)+'</b></div>';
+    h += '<div class="ct" onclick="abreCat('+i+')"><div class="ctl"><span class="cn">'+esc(c.nome)+'</span><b>'+brl(c.v)+(/^investiment/i.test(c.nome) ? '' : pctTxt(c.v, totC))+'</b></div>';
     h += '<div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div>';
     h += '<div class="ctl"><small>Mês anterior: '+brl(c.ant)+'</small>'+difCat(c.v, c.ant)+'</div></div>';
     if (catAberta[i]) {
@@ -1132,9 +1140,9 @@ var grafAberto = { lis: false, cat: false }, grafToque = {};
    + 'body{--g1:#257de0;--g1f:#1757ac;--gant:#b7bfcc;--g2:#f47230;--g3:#00b894}'
    + 'body.escuro{--g1:#338ced;--g1f:#84b9f3;--gant:#4a505a;--g2:#e76624;--g3:#00a888}body.escuro .gtit{color:#e6e8ec}'
    + 'body.escuro .gcol{border-color:#343943}';
+  st.textContent += '.pc{font-weight:normal;color:#7a8396;margin-left:6px;font-size:12px;display:inline-block;min-width:30px;text-align:right}.bar.gb{height:4px;margin:-6px 0 6px}.bar.gb i{height:4px}body.escuro .pc{color:#9aa1ad}';
   document.head.appendChild(st);
-  var t = document.getElementById('telaLis'), c = document.createElement('div');
-  c.className = 'card gcard'; c.id = 'grafLis'; t.insertBefore(c, t.querySelector('#cats').parentNode);
+
 })();
 function grafCab(qual){
   return '<h2 onclick="grafAlterna(\''+qual+'\')"><span>📊 Gráficos</span><span class="seta">'+(grafAberto[qual] ? 'ocultar ▴' : 'mostrar ▾')+'</span></h2>';
@@ -1167,9 +1175,9 @@ function grafLis(r){
   el.innerHTML = h;
 }
 var _renderG = render;
-render = function(r){ _renderG(r); grafLis(r); };
+// os gráficos foram juntados às listas (barra + % em cada linha); o card separado saiu
 var _desenhaCatG = desenhaCat;
-desenhaCat = function(){
+var desenhaCatGraficos_ = function(){ // não usado: card antigo de gráficos de Pagamentos
   _desenhaCatG();
   var tela = document.getElementById('telaCat'), r = catDados; if (!tela || !r) return;
   var c = document.createElement('div'); c.className = 'card gcard';
