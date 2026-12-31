@@ -1306,7 +1306,7 @@ function cofreAbre(pin){
   cofre.carregando = true; cofre.pin = ''; cofreTela();
   apiFinanceiro('cofreAbrir', {pin: pin}).then(function(r){
     cofre.carregando = false;
-    if (r.ok) { oculto = false; if (typeof atualizaOlho === 'function') atualizaOlho(); cofre.dados = cofreProcessa(r.abas); cofre.i = -1; cofre.ult = Date.now(); var b = document.getElementById('abaPat'); if (b) b.textContent = '🔓'; cofreDesenha(); return; }
+    if (r.ok) { oculto = true; if (typeof atualizaOlho === 'function') atualizaOlho(); cofre.dados = cofreProcessa(r.abas); cofre.i = -1; cofre.ult = Date.now(); var b = document.getElementById('abaPat'); if (b) b.textContent = '🔓'; cofreDesenha(); return; }
     if (r.bloqueadoAte) cofre.msg = 'Muitas tentativas erradas. Bloqueado até ' + new Date(r.bloqueadoAte).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + '.';
     else cofre.msg = 'PIN errado. ' + (r.restam === 1 ? 'Resta 1 tentativa.' : 'Restam ' + r.restam + ' tentativas.');
     cofreTela();
@@ -1385,7 +1385,8 @@ function cofreDesenha(){
   var rc = refG(comp.map(function(c){ return c[1]; }));
   h += '<div class="card"><h2>Composição</h2>' + comp.map(function(c){
     var s = '<div class="lin" style="cursor:default"><span>' + esc(c[0]) + '</span><b>' + brl(c[1]) + pctTxt(c[1], rc.tot) + '</b></div>' + barraG(c[1], rc.max) + cfVar(c[1], compA[c[0]], 'No mês');
-    if (c[2]) { var ks = Object.keys(c[2]).filter(function(k){ return Math.abs(c[2][k]) > 0.004; }); if (ks.length > 1) s += '<div class="cf-sub">' + ks.map(function(k){
+    if (c[2]) { var ks = Object.keys(c[2]).filter(function(k){ return Math.abs(c[2][k]) > 0.004; });
+    if (c[3] === 'fgts') ['Martha', 'Gabriel'].forEach(function(t){ if (ks.indexOf(t) < 0) { ks.unshift(t); c[2][t] = 0; } }); if (ks.length > 1) s += '<div class="cf-sub">' + ks.map(function(k){
       var dt = c[3] && x.det[c[3] + '|' + k], dks = dt ? Object.keys(dt).filter(function(n){ return Math.abs(dt[n]) > 0.004; }) : [];
       if (dks.length < 2) return '<div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(c[2][k]) + '</small></div>';
       return '<div class="lin cf-abre" onclick="cfAbre(this)"><span><small>' + esc(k) + ' <i class="cf-seta">▸</i></small></span><small>' + brl(c[2][k]) + '</small></div>' +
