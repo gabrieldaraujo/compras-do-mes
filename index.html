@@ -1222,7 +1222,7 @@ setTimeout(function(){
 document.addEventListener('visibilitychange', function(){ if (document.hidden && !oculto) alternaOculto(); });
 
 var cofre = {st: null, dados: null, pin: '', pin1: '', modo: '', msg: '', i: -1, faixa: 12, ult: 0, carregando: false};
-var COFRE_MIN = 5, MESES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+var COFRE_SEPARA = 2027 * 12 + 0, COFRE_MIN = 5, MESES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 (function(){
   var st = document.createElement('style');
   st.textContent = '#abaPat{flex:0 0 42px;font-size:18px;border-radius:50%;height:38px;align-self:center;padding:0}#abaPat.on{background:#f59e0b}'
@@ -1323,13 +1323,15 @@ function cfMes(v){ // número do mês (ano*12+mês) a partir de data ou de texto
 function cfRot(k, curto){ var a = Math.floor(k / 12), m = k % 12; return curto ? MESES_C[m] + '/' + String(a).slice(2) : MESES_C[m] + './' + a; }
 function cofreProcessa(abas){
   var P = (abas['Patrimônio'] && abas['Patrimônio'].v) || [], L = (abas['Lançamentos'] && abas['Lançamentos'].v) || [], meses = {};
-  function mes(k){ return meses[k] || (meses[k] = {k: k, tot: 0, contas: {}, fgts: {}, br: 0, eua: 0, meme: 0, outros: 0, meta: 0, euaDep: 0, euaGanho: 0, memeCusto: 0, rec: {G: 0, M: 0, T: 0}, desp: 0, temPat: false}); }
+  function mes(k){ return meses[k] || (meses[k] = {k: k, tot: 0, contas: {}, rf: {}, cripto: 0, fgts: {}, br: 0, eua: 0, meme: 0, outros: 0, meta: 0, euaDep: 0, euaGanho: 0, memeCusto: 0, rec: {G: 0, M: 0, T: 0}, desp: 0, temPat: false}); }
   P.slice(1).forEach(function(r){
     var k = cfMes(r[0]); if (k == null) return;
     var g = String(r[1] || ''), tit = String(r[2] || ''), it = String(r[3] || ''), val = cfNum(r[4]), noTot = cfNum(r[6]), x = mes(k);
     if (/meta/i.test(g)) { x.meta = val; return; }
     if (noTot) { x.tot += noTot; x.temPat = true; }
-    if (/conta|poupan/i.test(g)) x.contas[tit || 'Outro'] = (x.contas[tit || 'Outro'] || 0) + noTot;
+    if (/caixinha|cdb|renda fixa/i.test(g)) x.rf[tit || 'Outro'] = (x.rf[tit || 'Outro'] || 0) + noTot;
+    else if (/cripto/i.test(g)) x.cripto += noTot;
+    else if (/conta|poupan/i.test(g)) x.contas[tit || 'Outro'] = (x.contas[tit || 'Outro'] || 0) + noTot;
     else if (/fgts/i.test(g)) x.fgts[tit || 'Outro'] = (x.fgts[tit || 'Outro'] || 0) + noTot;
     else if (/investimentos br/i.test(g)) x.br += noTot;
     else if (/eua/i.test(g)) { x.eua += noTot; if (/hist.rico de dep/i.test(it)) x.euaDep = val; if (/valor ganho/i.test(it)) x.euaGanho = val; }
@@ -1373,7 +1375,7 @@ function cofreDesenha(){
   }
   h += '</div>';
   // 2. composição
-  var comp = [['Contas e poupança', cfSoma(x.contas), x.contas], ['FGTS', cfSoma(x.fgts), x.fgts],
+  var comp = [['Contas e poupança', cfSoma(x.contas), x.contas], ['Caixinhas e CDB', cfSoma(x.rf), x.rf], ['Criptomoedas', x.cripto, null], ['FGTS', cfSoma(x.fgts), x.fgts],
     ['BTG', x.br + x.eua, {'Investimentos BR (ações/FII)': x.br, 'Ações EUA': x.eua}], ['MemeBot', x.meme, null], ['Outros', x.outros, null]]
     .filter(function(c){ return Math.abs(c[1]) > 0.004; });
   var rc = refG(comp.map(function(c){ return c[1]; }));
@@ -1381,7 +1383,7 @@ function cofreDesenha(){
     var s = '<div class="lin" style="cursor:default"><span>' + esc(c[0]) + '</span><b>' + brl(c[1]) + pctTxt(c[1], rc.tot) + '</b></div>' + barraG(c[1], rc.max);
     if (c[2]) { var ks = Object.keys(c[2]).filter(function(k){ return Math.abs(c[2][k]) > 0.004; }); if (ks.length > 1) s += '<div class="cf-sub">' + ks.map(function(k){ return '<div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(c[2][k]) + '</small></div>'; }).join('') + '</div>'; }
     return s;
-  }).join('') + '</div>';
+  }).join('') + (x.k >= COFRE_SEPARA && x.k < COFRE_SEPARA + 12 ? '<div class="nota" style="margin-top:8px">Desde ' + cfRot(COFRE_SEPARA) + ' as contas aparecem separadas em saldo, caixinhas/CDB e criptomoedas. Antes, tudo estava em "Contas e poupança"; por isso a comparação por grupo com meses anteriores não é exata. O patrimônio total não muda.</div>' : '') + '</div>';
   // 3. evolução
   var ini = cofre.faixa ? Math.max(0, i - cofre.faixa + 1) : 0, serie = L.slice(ini, i + 1);
   h += '<div class="card"><h2>Evolução do patrimônio</h2><div class="chips" style="margin:6px 0">' +
@@ -1397,17 +1399,21 @@ function cofreDesenha(){
     '<div class="gtit">Últimos 12 meses</div>' + cfBarras(L.slice(Math.max(0, i - 11), i + 1)) + '</div>';
   // 5. investimentos
   h += '<div class="card"><h2>Investimentos</h2>';
+  var rfT = cfSoma(x.rf), rfA = ant ? cfSoma(ant.rf) : 0;
+  if (rfT) h += '<div class="lin" style="cursor:default"><span>Caixinhas e CDB</span><b>' + brl(rfT) + '</b></div>' + cfVar(rfT, rfA, 'No mês') +
+    Object.keys(x.rf).filter(function(k){ return x.rf[k]; }).map(function(k){ return '<div class="cf-sub"><div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(x.rf[k]) + '</small></div></div>'; }).join('') + '<div style="height:10px"></div>';
+  if (x.cripto) h += '<div class="lin" style="cursor:default"><span>Criptomoedas</span><b>' + brl(x.cripto) + '</b></div>' + cfVar(x.cripto, ant && ant.cripto, 'No mês') + '<div style="height:10px"></div>';
   h += '<div class="lin" style="cursor:default"><span>BTG · Investimentos BR</span><b>' + brl(x.br) + '</b></div>' + cfVar(x.br, ant && ant.br, 'No mês') + cfVar(x.br, dezAnt && dezAnt.br, 'No ano') +
     '<div class="cf-var" style="margin-bottom:10px">Sem rentabilidade calculada: não há registro do valor aplicado.</div>';
   if (x.eua) {
     var re = x.euaDep ? x.euaGanho / x.euaDep * 100 : 0;
     h += '<div class="lin" style="cursor:default"><span>BTG · Ações EUA</span><b>' + brl(x.eua) + '</b></div>' + cfVar(x.eua, ant && ant.eua, 'No mês') +
-      '<div class="cf-kp"><div><small>Depositado</small><b>' + brl(x.euaDep) + '</b></div><div><small>Ganho</small><b>' + brl(x.euaGanho) + '</b><small>' + (re >= 0 ? '+' : '') + re.toFixed(1).replace('.', ',') + '% sobre o depositado</small></div></div>';
+      (!x.euaDep ? '' : '<div class="cf-kp"><div><small>Depositado</small><b>' + brl(x.euaDep) + '</b></div><div><small>Ganho</small><b>' + brl(x.euaGanho) + '</b><small>' + (re >= 0 ? '+' : '') + re.toFixed(1).replace('.', ',') + '% sobre o depositado</small></div></div>');
   }
   if (x.meme || x.memeCusto) {
     var res = x.meme - x.memeCusto, rm = x.memeCusto ? res / x.memeCusto * 100 : 0;
     h += '<div class="lin" style="cursor:default"><span>MemeBot</span><b>' + brl(x.meme) + '</b></div>' + cfVar(x.meme, ant && ant.meme, 'No mês') +
-      '<div class="cf-kp"><div><small>Custos / depósitos</small><b>' + brl(x.memeCusto) + '</b></div><div><small>Resultado</small><b>' + brl(res) + '</b><small>' + (rm >= 0 ? '+' : '') + rm.toFixed(1).replace('.', ',') + '%</small></div></div>';
+      (!x.memeCusto ? '' : '<div class="cf-kp"><div><small>Custos / depósitos</small><b>' + brl(x.memeCusto) + '</b></div><div><small>Resultado</small><b>' + brl(res) + '</b><small>' + (rm >= 0 ? '+' : '') + rm.toFixed(1).replace('.', ',') + '%</small></div></div>');
   }
   h += '</div>';
   h += '<div class="card cf-largo"><button class="cf-tranca" onclick="cofreTranca()">🔒 Trancar agora</button><div class="nota" style="margin-top:8px;text-align:center">Tranca sozinha depois de ' + COFRE_MIN + ' minutos sem uso ou quando o app sai da tela. Os lançamentos continuam pela planilha.</div></div>';
