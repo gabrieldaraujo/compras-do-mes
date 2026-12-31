@@ -1220,4 +1220,233 @@ setTimeout(function(){
 }, 0);
 // Saiu do app (trocou de app, bloqueou a tela): volta a ocultar os valores
 document.addEventListener('visibilitychange', function(){ if (document.hidden && !oculto) alternaOculto(); });
+
+var cofre = {st: null, dados: null, pin: '', pin1: '', modo: '', msg: '', i: -1, faixa: 12, ult: 0, carregando: false};
+var COFRE_MIN = 5, MESES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '#abaPat{flex:0 0 42px;font-size:18px;border-radius:50%;height:38px;align-self:center;padding:0}#abaPat.on{background:#f59e0b}'
+   + '.cf-pin{text-align:center;padding:22px 14px}.cf-pin h2{justify-content:center}.cf-pin p{color:#7a8396;font-size:14px;margin:6px 0 14px}'
+   + '.cf-dots{display:flex;justify-content:center;gap:12px;margin:14px 0}.cf-dots i{width:14px;height:14px;border-radius:50%;border:2px solid #9aa1ad;display:block}.cf-dots i.on{background:#f59e0b;border-color:#f59e0b}'
+   + '.cf-tec{display:grid;grid-template-columns:repeat(3,72px);gap:12px;justify-content:center;margin-top:10px}'
+   + '.cf-tec button{height:60px;border-radius:30px;border:1px solid #c9d1e0;background:transparent;font-size:24px;color:inherit}.cf-tec button:active{background:rgba(127,127,127,.2)}'
+   + '.cf-msg{min-height:20px;color:#c0392b;font-size:14px;margin-top:8px}.cf-ok{color:#2e7d32}'
+   + '.cf-big{font-size:30px;font-weight:bold;margin:4px 0}.cf-var{font-size:13px;color:#7a8396}.cf-var b.up{color:#2e7d32}.cf-var b.dw{color:#c0392b}'
+   + '.cf-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.cf-nav button{border:0;background:rgba(127,127,127,.15);color:inherit;border-radius:8px;padding:4px 12px;font-size:16px}'
+   + '.cf-meta{margin-top:10px;font-size:13px;color:#7a8396}.cf-sub{padding-left:16px}.cf-sub .lin{cursor:default;padding:4px 0}'
+   + '.cf-g{width:100%;height:auto;display:block;margin-top:6px;touch-action:pan-y}.cf-g text{font-size:11px;fill:#7a8396}'
+   + '.cf-dica{font-size:13px;min-height:18px;color:#7a8396;text-align:center}'
+   + '.cf-kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.cf-kp div{background:rgba(127,127,127,.08);border-radius:10px;padding:8px 10px}.cf-kp small{display:block;color:#7a8396;font-size:12px}.cf-kp b{font-size:16px}'
+   + '.cf-tranca{width:100%;padding:12px;border-radius:10px;border:1px solid #c9d1e0;background:transparent;color:inherit;font-size:15px}'
+   + '.cf-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin-top:6px}.cf-leg span{display:flex;align-items:center;gap:5px}.cf-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}'
+   + 'body.escuro .cf-tec button,body.escuro .cf-tranca{border-color:#3a4150}'
+   + '@media (min-width:760px){#telaPat:not([style*=none]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;max-width:1180px;margin:0 auto}#telaPat>*{grid-column:auto}#telaPat>.cf-largo{grid-column:1/-1}}';
+  document.head.appendChild(st);
+  var b = document.createElement('button'); b.id = 'abaPat'; b.title = 'Patrimônio (com PIN)'; b.textContent = '🔒';
+  b.onclick = function(){ mostraAba('pat'); };
+  var abas = document.querySelector('.abas'), pen = document.getElementById('abaP');
+  abas.insertBefore(b, pen || null);
+  var t = document.createElement('div'); t.id = 'telaPat'; t.style.display = 'none';
+  document.getElementById('telaCat').parentNode.insertBefore(t, document.getElementById('telaCat').nextSibling);
+  ABAS.pat = ['telaPat', 'abaPat'];
+})();
+var _mostraAbaC = mostraAba;
+mostraAba = function(a){ _mostraAbaC(a); if (a === 'pat') cofreEntra(); };
+var _alternaOcultoC = alternaOculto;
+alternaOculto = function(){ _alternaOcultoC(); if (aba === 'pat' && cofre.dados) cofreDesenha(); };
+// tranca: 5 minutos sem uso, ou o app foi para segundo plano
+function cofreTranca(){ cofre.dados = null; cofre.pin = ''; cofre.modo = cofre.st && cofre.st.temPin ? 'abrir' : ''; cofre.msg = ''; var b = document.getElementById('abaPat'); if (b) b.textContent = '🔒'; if (aba === 'pat') cofreTela(); }
+document.addEventListener('visibilitychange', function(){ if (document.hidden && cofre.dados) cofreTranca(); });
+['pointerdown', 'keydown', 'scroll'].forEach(function(ev){ document.addEventListener(ev, function(){ cofre.ult = Date.now(); }, {passive: true}); });
+setInterval(function(){ if (cofre.dados && Date.now() - cofre.ult > COFRE_MIN * 60000) cofreTranca(); }, 15000);
+
+function cofreEntra(){
+  if (cofre.dados) { cofreDesenha(); return; }
+  cofreTela();
+  if (typeof apiFinanceiro !== 'function') { cofre.msg = 'Disponível só no app novo.'; cofreTela(); return; }
+  apiFinanceiro('cofreStatus', {}).then(function(st){ cofre.st = st; cofre.modo = !st.temPin ? (st.criacaoLiberada ? 'criar' : 'semPin') : 'abrir'; cofreTela(); },
+    function(e){ cofre.st = {}; cofre.msg = /desconhecida/i.test(e.message) ? 'Falta publicar a nova versão do servidor (API Financeiro, Parte1).' : e.message; cofreTela(); });
+}
+function cofreTela(){
+  var t = document.getElementById('telaPat'); if (!t) return;
+  var m = cofre.modo, h = '<div class="card cf-pin cf-largo">';
+  if (!cofre.st && !cofre.msg) h += '<h2>🔒 Patrimônio</h2><p>Carregando…</p>';
+  else if (m === 'semPin') h += '<h2>🔒 Patrimônio</h2><p>O PIN ainda não foi criado.<br>No Apps Script (projeto API Financeiro), rode a função <b>liberarCriacaoPin</b> e volte aqui em até 15 minutos.</p><button class="cf-tranca" onclick="cofreEntra()">Já rodei, tentar de novo</button>';
+  else if (m === 'criar' || m === 'abrir' || m === 'confirmar') {
+    var tit = m === 'abrir' ? 'Digite o PIN' : m === 'criar' ? 'Crie um PIN de 6 números' : 'Repita o PIN';
+    var sub = m === 'abrir' ? 'Receitas, patrimônio e investimentos.' : 'Vale para você e para a Martha. Evite datas e sequências.';
+    h += '<h2>🔒 ' + tit + '</h2><p>' + sub + '</p><div class="cf-dots">';
+    for (var i = 0; i < 6; i++) h += '<i class="' + (i < cofre.pin.length ? 'on' : '') + '"></i>';
+    h += '</div><div class="cf-tec">' + [1,2,3,4,5,6,7,8,9].map(function(n){ return '<button onclick="cofreTecla(' + n + ')">' + n + '</button>'; }).join('') +
+      '<span></span><button onclick="cofreTecla(0)">0</button><button onclick="cofreTecla(-1)" aria-label="Apagar">⌫</button></div>';
+    if (m === 'abrir' && cofre.st && cofre.st.criacaoLiberada) h += '<p style="margin-top:14px"><u onclick="cofre.modo=\'criar\';cofre.pin=\'\';cofre.msg=\'\';cofreTela()">Criar um PIN novo</u></p>';
+  }
+  h += '<div class="cf-msg' + (cofre.carregando ? ' cf-ok' : '') + '">' + esc(cofre.carregando ? 'Conferindo…' : cofre.msg) + '</div></div>';
+  t.innerHTML = h;
+}
+function cofreTecla(n){
+  if (cofre.carregando) return;
+  if (n < 0) cofre.pin = cofre.pin.slice(0, -1); else if (cofre.pin.length < 6) cofre.pin += String(n);
+  cofre.msg = '';
+  if (cofre.pin.length === 6) {
+    var pin = cofre.pin;
+    if (cofre.modo === 'criar') { cofre.pin1 = pin; cofre.pin = ''; cofre.modo = 'confirmar'; }
+    else if (cofre.modo === 'confirmar') {
+      cofre.pin = '';
+      if (pin !== cofre.pin1) { cofre.modo = 'criar'; cofre.msg = 'Os dois PINs não batem. Comece de novo.'; }
+      else { cofre.carregando = true;
+        apiFinanceiro('cofreCriar', {pin: pin}).then(function(){ cofre.carregando = false; cofre.st.temPin = true; cofre.st.criacaoLiberada = false; cofre.modo = 'abrir'; cofre.msg = ''; cofreTela(); cofreAbre(pin); },
+          function(e){ cofre.carregando = false; cofre.modo = 'criar'; cofre.msg = e.message; cofreTela(); });
+      }
+    } else cofreAbre(pin);
+  }
+  cofreTela();
+}
+function cofreAbre(pin){
+  cofre.carregando = true; cofre.pin = ''; cofreTela();
+  apiFinanceiro('cofreAbrir', {pin: pin}).then(function(r){
+    cofre.carregando = false;
+    if (r.ok) { cofre.dados = cofreProcessa(r.abas); cofre.i = -1; cofre.ult = Date.now(); var b = document.getElementById('abaPat'); if (b) b.textContent = '🔓'; cofreDesenha(); return; }
+    if (r.bloqueadoAte) cofre.msg = 'Muitas tentativas erradas. Bloqueado até ' + new Date(r.bloqueadoAte).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + '.';
+    else cofre.msg = 'PIN errado. ' + (r.restam === 1 ? 'Resta 1 tentativa.' : 'Restam ' + r.restam + ' tentativas.');
+    cofreTela();
+  }, function(e){ cofre.carregando = false; cofre.msg = e.message; cofreTela(); });
+}
+
+// ---------- dados ----------
+function cfNum(v){ if (typeof v === 'number') return v; var s = String(v == null ? '' : v).replace(/[^0-9,.-]/g, ''); if (!s || s === '-') return 0; return Number(s.replace(/[.]/g, '').replace(',', '.')) || 0; }
+function cfMes(v){ // número do mês (ano*12+mês) a partir de data ou de texto "dez./2026"
+  if (v && typeof v === 'object' && v.$d !== undefined) { var d = new Date(v.$d + 12 * 3600000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }
+  var s = String(v || '').toLowerCase(), m = MESES_C.findIndex(function(x){ return s.indexOf(x) === 0; }), a = parseInt(s.replace(/[^0-9]/g, ''), 10);
+  return m >= 0 && a > 1990 ? a * 12 + m : null;
+}
+function cfRot(k, curto){ var a = Math.floor(k / 12), m = k % 12; return curto ? MESES_C[m] + '/' + String(a).slice(2) : MESES_C[m] + './' + a; }
+function cofreProcessa(abas){
+  var P = (abas['Patrimônio'] && abas['Patrimônio'].v) || [], L = (abas['Lançamentos'] && abas['Lançamentos'].v) || [], meses = {};
+  function mes(k){ return meses[k] || (meses[k] = {k: k, tot: 0, contas: {}, fgts: {}, br: 0, eua: 0, meme: 0, outros: 0, meta: 0, euaDep: 0, euaGanho: 0, memeCusto: 0, rec: {G: 0, M: 0, T: 0}, desp: 0, temPat: false}); }
+  P.slice(1).forEach(function(r){
+    var k = cfMes(r[0]); if (k == null) return;
+    var g = String(r[1] || ''), tit = String(r[2] || ''), it = String(r[3] || ''), val = cfNum(r[4]), noTot = cfNum(r[6]), x = mes(k);
+    if (/meta/i.test(g)) { x.meta = val; return; }
+    if (noTot) { x.tot += noTot; x.temPat = true; }
+    if (/conta|poupan/i.test(g)) x.contas[tit || 'Outro'] = (x.contas[tit || 'Outro'] || 0) + noTot;
+    else if (/fgts/i.test(g)) x.fgts[tit || 'Outro'] = (x.fgts[tit || 'Outro'] || 0) + noTot;
+    else if (/investimentos br/i.test(g)) x.br += noTot;
+    else if (/eua/i.test(g)) { x.eua += noTot; if (/hist.rico de dep/i.test(it)) x.euaDep = val; if (/valor ganho/i.test(it)) x.euaGanho = val; }
+    else if (/memebot/i.test(g)) { x.meme += noTot; if (/custos/i.test(it)) x.memeCusto = val; }
+    else x.outros += noTot;
+  });
+  L.slice(1).forEach(function(r){
+    var k = cfMes(r[0]); if (k == null) return;
+    var tipo = String(r[1] || ''), cat = String(r[2] || ''), pes = String(r[4] || ''), v = cfNum(r[5]), x = mes(k);
+    if (/^receita/i.test(tipo)) { if (/ticket/i.test(cat)) x.rec.T += v; else if (/martha/i.test(pes)) x.rec.M += v; else x.rec.G += v; }
+    else if (/^despesa/i.test(tipo)) x.desp += v;
+  });
+  var lista = Object.keys(meses).map(Number).sort(function(a, b){ return a - b; }).map(function(k){ return meses[k]; }).filter(function(x){ return x.temPat; });
+  lista.forEach(function(x){ x.recT = x.rec.G + x.rec.M + x.rec.T; });
+  return {lista: lista};
+}
+
+// ---------- tela ----------
+function cfVar(v, base, rot){
+  if (!base) return '';
+  var d = v - base, p = d / Math.abs(base) * 100;
+  return '<div class="cf-var">' + rot + ': <b class="' + (d >= 0 ? 'up' : 'dw') + '">' + (d >= 0 ? '▲ ' : '▼ ') + (oculto ? '' : brl(Math.abs(d)).replace('R$ ', 'R$ ') + ' · ') + Math.abs(p).toFixed(1).replace('.', ',') + '%</b></div>';
+}
+function cfSoma(o){ return Object.keys(o).reduce(function(s, k){ return s + o[k]; }, 0); }
+function cofreMes(d){ var n = cofre.dados.lista.length, i = cofre.i < 0 ? n - 1 : cofre.i; cofre.i = Math.max(0, Math.min(n - 1, i + d)); cofreDesenha(); }
+function cofreFaixa(f){ cofre.faixa = f; cofreDesenha(); }
+function cofreDesenha(){
+  var t = document.getElementById('telaPat'), D = cofre.dados; if (!t || !D) return;
+  var L = D.lista; if (!L.length) { t.innerHTML = '<div class="card cf-largo">Nenhum fechamento encontrado na aba Patrimônio.</div>'; return; }
+  var i = cofre.i < 0 ? L.length - 1 : cofre.i, x = L[i], ant = L[i - 1];
+  var dezAnt = L.filter(function(y){ return y.k === Math.floor(x.k / 12) * 12 - 1; })[0];
+  var h = '';
+  // 1. total
+  h += '<div class="card"><div class="cf-nav"><button onclick="cofreMes(-1)"' + (i ? '' : ' disabled') + '>◀</button><b>' + cfRot(x.k) + '</b><button onclick="cofreMes(1)"' + (i < L.length - 1 ? '' : ' disabled') + '>▶</button></div>';
+  h += '<h2>Patrimônio total</h2><div class="cf-big">' + brl(x.tot) + '</div>';
+  h += cfVar(x.tot, ant && ant.tot, 'No mês') + cfVar(x.tot, dezAnt && dezAnt.tot, 'No ano');
+  if (x.meta > 0) {
+    var pm = Math.max(0, Math.min(100, x.tot / x.meta * 100));
+    h += '<div class="cf-meta">Meta ' + Math.floor(x.k / 12) + ': ' + brl(x.meta) + ' · <b>' + pm.toFixed(1).replace('.', ',') + '%</b>' + (x.tot < x.meta ? ' · faltam ' + brl(x.meta - x.tot) : ' · atingida 🎉') + '</div>' +
+      '<div class="bar"><i style="width:' + pm.toFixed(1) + '%"></i></div>';
+  }
+  h += '</div>';
+  // 2. composição
+  var comp = [['Contas e poupança', cfSoma(x.contas), x.contas], ['FGTS', cfSoma(x.fgts), x.fgts],
+    ['BTG', x.br + x.eua, {'Investimentos BR (ações/FII)': x.br, 'Ações EUA': x.eua}], ['MemeBot', x.meme, null], ['Outros', x.outros, null]]
+    .filter(function(c){ return Math.abs(c[1]) > 0.004; });
+  var rc = refG(comp.map(function(c){ return c[1]; }));
+  h += '<div class="card"><h2>Composição</h2>' + comp.map(function(c){
+    var s = '<div class="lin" style="cursor:default"><span>' + esc(c[0]) + '</span><b>' + brl(c[1]) + pctTxt(c[1], rc.tot) + '</b></div>' + barraG(c[1], rc.max);
+    if (c[2]) { var ks = Object.keys(c[2]).filter(function(k){ return Math.abs(c[2][k]) > 0.004; }); if (ks.length > 1) s += '<div class="cf-sub">' + ks.map(function(k){ return '<div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(c[2][k]) + '</small></div>'; }).join('') + '</div>'; }
+    return s;
+  }).join('') + '</div>';
+  // 3. evolução
+  var ini = cofre.faixa ? Math.max(0, i - cofre.faixa + 1) : 0, serie = L.slice(ini, i + 1);
+  h += '<div class="card"><h2>Evolução do patrimônio</h2><div class="chips" style="margin:6px 0">' +
+    [[12, '12 meses'], [60, '5 anos'], [0, 'Tudo']].map(function(f){ return '<button class="' + (cofre.faixa === f[0] ? 'on' : '') + '" onclick="cofreFaixa(' + f[0] + ')">' + f[1] + '</button>'; }).join('') + '</div>' +
+    cfLinha(serie) + '<div class="cf-dica" id="cfDica">Toque no gráfico para ver o valor de cada mês.</div></div>';
+  // 4. receitas
+  var ult12 = L.slice(Math.max(0, i - 11), i + 1).filter(function(y){ return y.recT > 0; }), med = ult12.length ? ult12.reduce(function(s, y){ return s + y.recT; }, 0) / ult12.length : 0;
+  var sobra = x.recT - x.desp, pg = x.recT > 0 ? sobra / x.recT * 100 : 0, rr = refG([x.rec.G, x.rec.M, x.rec.T]);
+  h += '<div class="card"><h2>Receitas do mês</h2><div class="cf-big">' + brl(x.recT) + '</div>' + cfVar(x.recT, ant && ant.recT, 'Mês anterior') +
+    '<div class="cf-kp"><div><small>Média de 12 meses</small><b>' + brl(med) + '</b></div><div><small>Sobrou (receitas − despesas)</small><b>' + brl(sobra) + '</b>' + (x.recT > 0 ? '<small>' + pg.toFixed(0) + '% guardado</small>' : '') + '</div></div>' +
+    [['Gabriel · Salário + Vendas', x.rec.G], ['Martha · Salário + Vendas', x.rec.M], ['Ticket alimentação', x.rec.T]].map(function(c){
+      return '<div class="lin" style="cursor:default"><span>' + c[0] + '</span><b>' + brl(c[1]) + pctTxt(c[1], rr.tot) + '</b></div>' + barraG(c[1], rr.max); }).join('') +
+    '<div class="gtit">Últimos 12 meses</div>' + cfBarras(L.slice(Math.max(0, i - 11), i + 1)) + '</div>';
+  // 5. investimentos
+  h += '<div class="card"><h2>Investimentos</h2>';
+  h += '<div class="lin" style="cursor:default"><span>BTG · Investimentos BR</span><b>' + brl(x.br) + '</b></div>' + cfVar(x.br, ant && ant.br, 'No mês') + cfVar(x.br, dezAnt && dezAnt.br, 'No ano') +
+    '<div class="cf-var" style="margin-bottom:10px">Sem rentabilidade calculada: não há registro do valor aplicado.</div>';
+  if (x.eua) {
+    var re = x.euaDep ? x.euaGanho / x.euaDep * 100 : 0;
+    h += '<div class="lin" style="cursor:default"><span>BTG · Ações EUA</span><b>' + brl(x.eua) + '</b></div>' + cfVar(x.eua, ant && ant.eua, 'No mês') +
+      '<div class="cf-kp"><div><small>Depositado</small><b>' + brl(x.euaDep) + '</b></div><div><small>Ganho</small><b>' + brl(x.euaGanho) + '</b><small>' + (re >= 0 ? '+' : '') + re.toFixed(1).replace('.', ',') + '% sobre o depositado</small></div></div>';
+  }
+  if (x.meme || x.memeCusto) {
+    var res = x.meme - x.memeCusto, rm = x.memeCusto ? res / x.memeCusto * 100 : 0;
+    h += '<div class="lin" style="cursor:default"><span>MemeBot</span><b>' + brl(x.meme) + '</b></div>' + cfVar(x.meme, ant && ant.meme, 'No mês') +
+      '<div class="cf-kp"><div><small>Custos / depósitos</small><b>' + brl(x.memeCusto) + '</b></div><div><small>Resultado</small><b>' + brl(res) + '</b><small>' + (rm >= 0 ? '+' : '') + rm.toFixed(1).replace('.', ',') + '%</small></div></div>';
+  }
+  h += '</div>';
+  h += '<div class="card cf-largo"><button class="cf-tranca" onclick="cofreTranca()">🔒 Trancar agora</button><div class="nota" style="margin-top:8px;text-align:center">Tranca sozinha depois de ' + COFRE_MIN + ' minutos sem uso ou quando o app sai da tela. Os lançamentos continuam pela planilha.</div></div>';
+  t.innerHTML = h;
+}
+// gráfico de linha (patrimônio total), com toque para ver cada mês
+function cfLinha(s){
+  if (s.length < 2) return '<div class="resumo">Poucos meses para o gráfico.</div>';
+  var W = 600, H = 200, pl = 8, pr = 8, pt = 14, pb = 22, min = Infinity, max = -Infinity;
+  s.forEach(function(y){ min = Math.min(min, y.tot); max = Math.max(max, y.tot); });
+  var pad = (max - min) * 0.1 || max * 0.05 || 1; min -= pad; max += pad;
+  function X(j){ return pl + j * (W - pl - pr) / (s.length - 1); } function Y(v){ return pt + (1 - (v - min) / (max - min)) * (H - pt - pb); }
+  var pts = s.map(function(y, j){ return X(j).toFixed(1) + ',' + Y(y.tot).toFixed(1); });
+  cofre.serie = s.map(function(y){ return [cfRot(y.k), y.tot]; });
+  return '<svg class="cf-g" viewBox="0 0 ' + W + ' ' + H + '" onpointerdown="cfToque(event,this)" onpointermove="if(event.buttons||event.pointerType!==\'mouse\')cfToque(event,this)">' +
+    '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="#7a8396" stroke-opacity=".35"/>' +
+    '<polygon points="' + X(0).toFixed(1) + ',' + (H - pb) + ' ' + pts.join(' ') + ' ' + X(s.length - 1).toFixed(1) + ',' + (H - pb) + '" fill="var(--g1)" fill-opacity=".14"/>' +
+    '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--g1)" stroke-width="2" stroke-linejoin="round"/>' +
+    '<circle id="cfPto" r="5" cx="' + X(s.length - 1).toFixed(1) + '" cy="' + Y(s[s.length - 1].tot).toFixed(1) + '" fill="var(--g1)" stroke="#fff" stroke-width="2"/>' +
+    '<text x="' + pl + '" y="' + (H - 6) + '">' + cfRot(s[0].k, true) + '</text><text x="' + (W - pr) + '" y="' + (H - 6) + '" text-anchor="end">' + cfRot(s[s.length - 1].k, true) + '</text>' +
+    '<g id="cfXY" data-pl="' + pl + '" data-w="' + (W - pl - pr) + '" data-min="' + min + '" data-max="' + max + '" data-pt="' + pt + '" data-h="' + (H - pt - pb) + '"></g></svg>';
+}
+function cfToque(e, svg){
+  var s = cofre.serie; if (!s || s.length < 2) return;
+  var r = svg.getBoundingClientRect(), g = svg.querySelector('#cfXY'), W = 600, x = (e.clientX - r.left) / r.width * W;
+  var pl = +g.dataset.pl, w = +g.dataset.w, j = Math.max(0, Math.min(s.length - 1, Math.round((x - pl) / w * (s.length - 1))));
+  var min = +g.dataset.min, max = +g.dataset.max, c = svg.querySelector('#cfPto');
+  c.setAttribute('cx', (pl + j * w / (s.length - 1)).toFixed(1)); c.setAttribute('cy', (+g.dataset.pt + (1 - (s[j][1] - min) / (max - min)) * +g.dataset.h).toFixed(1));
+  var d = document.getElementById('cfDica'); if (d) d.innerHTML = '<b>' + s[j][0] + '</b> · ' + brl(s[j][1]);
+}
+// barras empilhadas das receitas (Gabriel, Martha, Ticket)
+function cfBarras(s){
+  var max = 0; s.forEach(function(y){ max = Math.max(max, y.recT); }); if (!max) return '<div class="resumo">Sem receitas lançadas.</div>';
+  var W = 600, H = 150, pb = 20, n = s.length, bw = (W / n) * 0.62, cores = ['var(--g1)', 'var(--g2)', 'var(--g3)'], h = '';
+  s.forEach(function(y, j){
+    var x = j * W / n + (W / n - bw) / 2, base = H - pb;
+    [y.rec.G, y.rec.M, y.rec.T].forEach(function(v, q){ if (v <= 0) return; var hh = v / max * (H - pb - 6); h += '<rect x="' + x.toFixed(1) + '" y="' + (base - hh + 1).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, hh - 1).toFixed(1) + '" rx="2" fill="' + cores[q] + '"><title>' + cfRot(y.k) + ': ' + brl(v) + '</title></rect>'; base -= hh; });
+    if (j === 0 || j === n - 1 || n <= 6) h += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle">' + cfRot(y.k, true) + '</text>';
+  });
+  return '<svg class="cf-g" viewBox="0 0 ' + W + ' ' + H + '">' + h + '</svg><div class="cf-leg"><span><i style="background:var(--g1)"></i>Gabriel</span><span><i style="background:var(--g2)"></i>Martha</span><span><i style="background:var(--g3)"></i>Ticket</span></div>';
+}
 </script></body></html>
