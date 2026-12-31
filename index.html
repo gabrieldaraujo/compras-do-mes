@@ -1413,7 +1413,7 @@ function cofreDesenha(){
   var sobra = x.recT - x.desp, pg = x.recT > 0 ? sobra / x.recT * 100 : 0, rr = refG([x.rec.G, x.rec.M, x.rec.T]);
   h += '<div class="card"><h2>Receitas do mês</h2><div class="cf-big">' + brl(x.recT) + '</div>' + cfVar(x.recT, ant && ant.recT, 'Mês anterior') +
     '<div class="cf-kp"><div><small>Média de 12 meses</small><b>' + brl(med) + '</b></div><div><small>Sobrou (receitas − despesas)</small><b>' + brl(sobra) + '</b>' + (x.recT > 0 ? '<small>' + pg.toFixed(0) + '% guardado</small>' : '') + '</div></div>' +
-    [['Gabriel · Salário + Vendas', x.rec.G], ['Martha · Salário + Vendas', x.rec.M], ['Ticket alimentação', x.rec.T]].map(function(c){
+    [['Gabriel · Salário + Outras Entradas', x.rec.G], ['Martha · Salário + Outras Entradas', x.rec.M], ['Ticket alimentação', x.rec.T]].map(function(c){
       return '<div class="lin" style="cursor:default"><span>' + c[0] + '</span><b>' + brl(c[1]) + pctTxt(c[1], rr.tot) + '</b></div>' + barraG(c[1], rr.max); }).join('') +
     '<div class="gtit">Últimos 12 meses</div>' + cfBarras(L.slice(Math.max(0, i - 11), i + 1)) + '</div>';
   h += '<div class="card cf-largo"><button class="cf-tranca" onclick="cofreTranca()">🔒 Trancar agora</button><div class="nota" style="margin-top:8px;text-align:center">Tranca sozinha depois de ' + COFRE_MIN + ' minutos sem uso ou quando o app sai da tela. Os lançamentos continuam pela planilha.</div></div>';
