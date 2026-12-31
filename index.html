@@ -356,6 +356,8 @@ function fmtValor(t){
 function norm(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); }
 var REGRAS = [
   [/cartorio/, 'Chácara – regularização'],
+  [/(presente|aniversario|lembranc|vaquinha).*(rose|paulo|rogerio|sogr|\bmae\b|\bpai\b)|(rose|paulo|rogerio|sogr)\b.*(presente|aniversario)/, 'Parentes'],
+  [/presente|amigo secreto|amigo oculto|aniversario|vaquinha|lembranc|cha de (bebe|panela|fralda|casa nova)|casamento|confraterniza/, 'Amigos e presentes'],
   [/advogad|ajuste da chacara/, 'Chácara – regularização'],
   [/chacara|sitio|eliane/, 'Chácara / Sítio'],
   [/mercado ?livre|mercadolivre|shopee|shein|amazon|magalu|renner|riachuelo|c&a|roupa|sapato|tenis/, 'Compras pessoais'],
