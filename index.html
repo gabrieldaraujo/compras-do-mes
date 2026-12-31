@@ -1024,7 +1024,7 @@ var det = {itens: []};
    + '.det .dup{font-size:12px;background:#fff4e0;color:#9a5b00;border-radius:8px;padding:4px 8px;margin-bottom:6px}'
    + '.det input,.det select{width:100%;font-size:15px;padding:8px;margin-bottom:6px;border:1px solid #c9d1e0;border-radius:8px;box-sizing:border-box}'
    + '.det .lado{display:flex;gap:6px}.det .lado select{flex:1}.det .bts{display:flex;gap:8px}.det .bts button{flex:1;padding:10px;border-radius:8px;font-size:15px;border:0}'
-   + '.det .ok{background:#2e7d32;color:#fff}.det .no{background:transparent;border:1px solid #c9d1e0!important;color:#7a8396}'
+   + '.det .ok{background:#2e7d32;color:#fff}.det .ok.apaga{background:#c62828}.det .no{background:transparent;border:1px solid #c9d1e0!important;color:#7a8396}'
    + 'body.escuro .det{border-color:#2a2e35}body.escuro .det .dup{background:#3a2f12;color:#f5c26b}body.escuro .det input,body.escuro .det select{background:#15171b;color:#e6e8ec;border-color:#343943}';
   document.head.appendChild(st);
   var c = document.createElement('div'); c.className = 'card'; c.id = 'cardDet'; c.style.display = 'none';
@@ -1051,6 +1051,7 @@ function detDesenha(){
   c.style.display = '';
   var h = '<h2>📥 Compras detectadas (' + l.length + ')</h2><div class="resumo">Vieram das notificações do banco. Confira e toque em ✓ para registrar.</div>';
   l.forEach(function(x){
+    if (x.tipo === 'estorno') { h += detEstorno(x); return; }
     var k = det.itens.indexOf(x), cat = x.catSug || (x.loja ? categoriaDe(x.loja) : '') || '';
     var para = /^ticket/i.test(x.pag) ? 'Casal' : x.quem;
     h += '<div class="det" id="dt' + k + '"><div class="dv"><b>R$ ' + Number(x.valor || 0).toFixed(2).replace('.', ',') + '</b><small>' + esc(x.quando) + (x.app ? ' · ' + esc(x.app) : '') + '</small></div>'
@@ -1063,10 +1064,29 @@ function detDesenha(){
       + '<div class="bts"><button class="ok" onclick="detOk(' + k + ')">✓ Registrar</button><button class="no" onclick="detNao(' + k + ')">✕ Descartar</button></div></div>';
   });
   c.innerHTML = h;
-  l.forEach(function(x){ var k = det.itens.indexOf(x);
+  l.forEach(function(x){ var k = det.itens.indexOf(x); if (x.tipo === 'estorno') return;
     document.getElementById('dp' + k).onchange = function(){ if (/^ticket/i.test(this.value)) document.getElementById('dw' + k).value = 'Casal'; };
     document.getElementById('dd' + k).oninput = function(){ var s = document.getElementById('dc' + k); if (!s.value) { var g = categoriaDe(this.value); if (g) s.value = g; } };
   });
+}
+function detEstorno(x){
+  var k = det.itens.indexOf(x), v = 'R$ ' + Number(x.valor || 0).toFixed(2).replace('.', ',');
+  var h = '<div class="det est" id="dt' + k + '"><div class="dv"><b>↩️ Estorno de ' + v + '</b><small>' + esc(x.quando) + (x.app ? ' · ' + esc(x.app) : '') + '</small></div>'
+    + '<div class="dt">' + esc(x.texto) + '</div>';
+  if (x.alvo) h += '<div class="dup">Lançamento encontrado: <b>' + esc(x.alvo.desc) + '</b> · ' + esc(x.alvo.data) + ' · ' + v + '</div>'
+    + '<div class="bts"><button class="ok apaga" onclick="detEst(' + k + ', true)">🗑 Apagar lançamento</button><button class="no" onclick="detEst(' + k + ', false)">Manter</button></div>';
+  else h += '<div class="dup">Não achei um lançamento de ' + v + ' no app. Se a compra estava só na fatura, o estorno aparece como crédito na próxima fatura.</div>'
+    + '<div class="bts"><button class="no" onclick="detEst(' + k + ', false)">Ok, entendi</button></div>';
+  return h + '</div>';
+}
+function detEst(k, apagar){
+  var x = det.itens[k], bx = document.getElementById('dt' + k); bx.style.opacity = .5;
+  google.script.run.withSuccessHandler(function(r){
+    det.itens = r.det.itens || []; detDesenha(); if (r.dados) render(r.dados);
+    if (typeof catDados !== 'undefined') catDados = null;
+    if (apagar) msg('🗑 Apagado: ' + x.alvo.desc + ' (estornado)', true);
+  }).withFailureHandler(function(e){ bx.style.opacity = 1; alert('Não deu: ' + (e && e.message ? e.message : e)); })
+    .appEstornoDet({ id: x.id, alvoId: x.alvo ? x.alvo.id : '', mes: x.alvo ? x.alvo.mes : '', apagar: apagar });
 }
 function detOk(k){
   var x = det.itens[k], desc = document.getElementById('dd' + k).value.trim(), cat = document.getElementById('dc' + k).value;

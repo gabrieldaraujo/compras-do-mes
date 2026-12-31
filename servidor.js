@@ -913,6 +913,10 @@ var lerNotificacao_ = function lerNotificacao_(app, titulo, texto) {
     valor = Number(m[1].indexOf(',') >= 0 ? m[1].replace(/\./g, '').replace(',', '.') : m[1]);
   }
   if (!valor) return { ignorar: 'sem valor' };
+  if (/estorn/.test(n)) { // estorno: o app avisa e oferece apagar o lançamento da compra
+    var le = (titulo + '. ' + texto).match(/compra (?:em|no|na)\s+(.+?)(?:\s+(?:no valor|no cart|com o cart|de r\$|foi)|[.,;]|$)/i);
+    return { ignorar: 'não é compra', estorno: true, valor: valor, loja: le ? le[1].trim().slice(0, 60) : '' };
+  }
   if (/recebe(u|mos)|recebid|deposit|estorn|reembols|devolu|cashback|rendimento|resgat|credito em conta|pagamento (da|de) fatura|fatura (foi )?paga|boleto (foi )?gerado|vence (hoje|amanha)|lembrete|aplicacao|aplicado|investimento realizado|resgate/.test(n))
     return { ignorar: 'não é compra' };
   if (/agendad/.test(n) && !/realizad|enviad|efetuad|concluid|pago\b|feito/.test(n)) return { ignorar: 'só agendamento' };
@@ -958,7 +962,7 @@ var appDetectadas = function appDetectadas() {
     });
   }
   junta(abaCompras_(ss), 1, 4, 6); junta(ss.getSheetByName('Cartões'), 3, 4, 6);
-  var feitas = []; // já registradas/descartadas: a 2ª notificação da mesma compra (Carteira + banco) é agrupada sozinha
+  var estornos = [], feitas = []; // já registradas/descartadas: a 2ª notificação da mesma compra (Carteira + banco) é agrupada sozinha
   rows.forEach(function (r) {
     if (!/^(Registrada|Descartada)/.test(txt_(r[6])) || !(r[1] instanceof Date)) return;
     var L = lerNotificacao_(txt_(r[3]), txt_(r[4]), txt_(r[5]));
@@ -970,6 +974,7 @@ var appDetectadas = function appDetectadas() {
   rows.forEach(function (r, i) {
     if (txt_(r[6]) !== 'Nova') return;
     var L = lerNotificacao_(txt_(r[3]), txt_(r[4]), txt_(r[5]));
+    if (L.estorno) { estornos.push({ r: r, L: L }); return; }
     if (L.ignorar) { s.getRange(i + 2, 7).setValue('Ignorada (' + L.ignorar + ')'); return; }
     var quando = r[1] instanceof Date ? r[1] : new Date(), dup = '', eu = { quem: txt_(r[2]), app: txt_(r[3]), c: !!L.carteira, v: L.valor, t: quando.getTime(), l: lojaChave_(L.loja) };
     if (feitas.some(function (f) { return mesma(f, eu); })) { s.getRange(i + 2, 7).setValue('Agrupada (mesma compra)'); return; }
@@ -990,6 +995,24 @@ var appDetectadas = function appDetectadas() {
                  quando: Utilities.formatDate(quando, tz, 'dd/MM HH:mm'), data: Utilities.formatDate(quando, tz, 'yyyy-MM-dd'),
                  valor: L.valor, loja: L.loja, pag: L.pag, catSug: L.catSug, dup: dup });
   });
+  // estornos: procura o lançamento da compra no app (mesmo valor, até 60 dias antes; prefere a mesma loja)
+  if (estornos.length) {
+    var sc = abaCompras_(ss), nc = sc.getLastRow(), comp = [];
+    if (nc > 1) { var ic = Math.max(2, nc - 500); sc.getRange(ic, 1, nc - ic + 1, 10).getValues().forEach(function (x) {
+      if (x[0] instanceof Date && txt_(x[9])) comp.push({ id: txt_(x[9]), d: x[0].getTime(), data: Utilities.formatDate(x[0], tz, 'dd/MM'), desc: txt_(x[3]), v: num_(x[5]), mes: Utilities.formatDate(x[0], tz, 'yyyy-MM') });
+    }); }
+    estornos.forEach(function (e) {
+      var r = e.r, L = e.L, quando = r[1] instanceof Date ? r[1] : new Date(), lk = lojaChave_(L.loja), alvo = null;
+      comp.forEach(function (x) {
+        if (Math.abs(x.v - L.valor) >= 0.005 || x.d > quando.getTime() + 86400000 || x.d < quando.getTime() - 60 * 86400000) return;
+        var dk = lojaChave_(x.desc), bate = lk && dk && (dk.indexOf(lk) >= 0 || lk.indexOf(dk) >= 0);
+        if (!alvo || (bate && !alvo.bate) || (bate === alvo.bate && x.d > alvo.d)) alvo = { id: x.id, data: x.data, desc: x.desc, v: x.v, mes: x.mes, d: x.d, bate: bate };
+      });
+      if (alvo) { delete alvo.d; }
+      itens.push({ tipo: 'estorno', id: txt_(r[0]), ids: [txt_(r[0])], quem: txt_(r[2]), app: txt_(r[3]), texto: (txt_(r[4]) + ' — ' + txt_(r[5])).replace(/^ — /, ''),
+                   quando: Utilities.formatDate(quando, tz, 'dd/MM HH:mm'), valor: L.valor, loja: L.loja, alvo: alvo });
+    });
+  }
   itens.forEach(function (x) { delete x.k; });
   itens.reverse();
   return { itens: itens };
@@ -1004,6 +1027,12 @@ var appConfirmarDet = function appConfirmarDet(c) {
   var ids = [].concat(c.ids || c.id), chave = String(ids[0]).replace(/[^a-z0-9]/gi, '').slice(0, 16);
   var dados = appSalvar({ valor: c.valor, desc: c.desc, data: c.data, cat: c.cat, pag: c.pag, para: c.para, quem: c.quem, chave: chave });
   ids.forEach(function (id) { marcaDet_(id, 'Registrada', chave); });
+  return { det: appDetectadas(), dados: dados };
+};
+var appEstornoDet = function appEstornoDet(c) {
+  var dados = null;
+  if (c.apagar && c.alvoId) { dados = appExcluir(c.alvoId, c.mes || null); marcaDet_(c.id, 'Estorno (resolvido)', c.alvoId); }
+  else marcaDet_(c.id, 'Estorno (ignorado)', '');
   return { det: appDetectadas(), dados: dados };
 };
 var appDescartarDet = function appDescartarDet(ids) { [].concat(ids).forEach(function (id) { marcaDet_(id, 'Descartada', ''); }); return { det: appDetectadas() }; };
@@ -1126,8 +1155,8 @@ var lerPedido_ = function lerPedido_(texto) {
   return { leu: linhas.length > 0, pedido: true, plataforma: plat, produto: prod, loja: plat + (prod ? ' - ' + prod : ''),
            total: total, data: data, hora: hora, pag: pag, cat: '' };
 };
-var PERMITIDAS = ["appDados","appSalvar","appExcluir","appCategorias","appLerCupom","appPendencias","appResponder","appImportar","appImportacoes","appDetectadas","appConfirmarDet","appDescartarDet"];
-var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir, appCategorias: appCategorias, appLerCupom: appLerCupom, appPendencias: appPendencias, appResponder: appResponder, appImportar: appImportar, appImportacoes: appImportacoes, appDetectadas: appDetectadas, appConfirmarDet: appConfirmarDet, appDescartarDet: appDescartarDet};
+var PERMITIDAS = ["appDados","appSalvar","appExcluir","appCategorias","appLerCupom","appPendencias","appResponder","appImportar","appImportacoes","appDetectadas","appConfirmarDet","appDescartarDet","appEstornoDet"];
+var FUNCOES = {appDados: appDados, appSalvar: appSalvar, appExcluir: appExcluir, appCategorias: appCategorias, appLerCupom: appLerCupom, appPendencias: appPendencias, appResponder: appResponder, appImportar: appImportar, appImportacoes: appImportacoes, appDetectadas: appDetectadas, appConfirmarDet: appConfirmarDet, appDescartarDet: appDescartarDet, appEstornoDet: appEstornoDet};
   // =================== fim das funções do app ===================
 
   // Abas que o app usa: as conhecidas + as que alguma função já pediu. Lidas todas num pedido só.
