@@ -1234,7 +1234,7 @@ var COFRE_SEPARA = 2027 * 12 + 0, COFRE_MIN = 5, MESES_C = ['jan', 'fev', 'mar',
    + '.cf-big{font-size:30px;font-weight:bold;margin:4px 0}.cf-var{font-size:13px;color:#7a8396}.cf-var b.up{color:#2e7d32}.cf-var b.dw{color:#c0392b}'
    + '.cf-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.cf-nav button{border:0;background:rgba(127,127,127,.15);color:inherit;border-radius:8px;padding:4px 12px;font-size:16px}'
    + '.cf-meta{margin-top:10px;font-size:13px;color:#7a8396}.cf-sub{padding-left:16px}.cf-sub .lin{cursor:default;padding:4px 0}.cf-sub .cf-abre{cursor:pointer}.cf-seta{font-style:normal;display:inline-block;transition:transform .15s}.cf-abre.on .cf-seta{transform:rotate(90deg)}.cf-det{display:none;padding-left:16px;opacity:.85}.cf-abre.on+.cf-det{display:block}'
-   + '.cf-g{width:100%;height:auto;display:block;margin-top:6px;touch-action:pan-y}.cf-g text{font-size:11px;fill:#7a8396}'
+   + '.cf-g{width:100%;height:auto;display:block;margin-top:6px;touch-action:pan-y}.cf-g text{font-size:17px;fill:#7a8396}'
    + '.cf-dica{font-size:13px;min-height:18px;color:#7a8396;text-align:center}'
    + '.cf-kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.cf-kp div{background:rgba(127,127,127,.08);border-radius:10px;padding:8px 10px}.cf-kp small{display:block;color:#7a8396;font-size:12px}.cf-kp b{font-size:16px}'
    + '.cf-tranca{width:100%;padding:12px;border-radius:10px;border:1px solid #c9d1e0;background:transparent;color:inherit;font-size:15px}'
@@ -1306,7 +1306,7 @@ function cofreAbre(pin){
   cofre.carregando = true; cofre.pin = ''; cofreTela();
   apiFinanceiro('cofreAbrir', {pin: pin}).then(function(r){
     cofre.carregando = false;
-    if (r.ok) { cofre.dados = cofreProcessa(r.abas); cofre.i = -1; cofre.ult = Date.now(); var b = document.getElementById('abaPat'); if (b) b.textContent = '🔓'; cofreDesenha(); return; }
+    if (r.ok) { oculto = false; if (typeof atualizaOlho === 'function') atualizaOlho(); cofre.dados = cofreProcessa(r.abas); cofre.i = -1; cofre.ult = Date.now(); var b = document.getElementById('abaPat'); if (b) b.textContent = '🔓'; cofreDesenha(); return; }
     if (r.bloqueadoAte) cofre.msg = 'Muitas tentativas erradas. Bloqueado até ' + new Date(r.bloqueadoAte).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + '.';
     else cofre.msg = 'PIN errado. ' + (r.restam === 1 ? 'Resta 1 tentativa.' : 'Restam ' + r.restam + ' tentativas.');
     cofreTela();
@@ -1378,19 +1378,25 @@ function cofreDesenha(){
   }
   h += '</div>';
   // 2. composição
-  var comp = [['Saldo em conta', cfSoma(x.contas), x.contas, 'contas'], ['Poupança, caixinhas e CDB', cfSoma(x.rf), x.rf, 'rf'], ['Criptomoedas', x.cripto + x.meme, {'Nubank (compra direta)': x.cripto, 'MemeBot (robô Empiricus)': x.meme}], ['FGTS', cfSoma(x.fgts), x.fgts, 'fgts'],
-    ['Carteira de investimentos', x.br + x.eua, {'Brasil (ações, FII, Tesouro, renda fixa)': x.br, 'Exterior (ações, fundos, REITs)': x.eua}], ['Outros', x.outros, null]]
-    .filter(function(c){ return Math.abs(c[1]) > 0.004; });
+  function compDe(m){ return [['Saldo em conta', cfSoma(m.contas), m.contas, 'contas'], ['Poupança, caixinhas e CDB', cfSoma(m.rf), m.rf, 'rf'], ['Criptomoedas', m.cripto + m.meme, {'Nubank (compra direta)': m.cripto, 'MemeBot (robô Empiricus)': m.meme}], ['FGTS', cfSoma(m.fgts), m.fgts, 'fgts'],
+    ['Carteira de investimentos', m.br + m.eua, {'Brasil (ações, FII, Tesouro, renda fixa)': m.br, 'Exterior (ações, fundos, REITs)': m.eua}], ['Outros', m.outros, null]]; }
+  var comp = compDe(x).filter(function(c){ return Math.abs(c[1]) > 0.004; }), compA = {};
+  if (ant) compDe(ant).forEach(function(c){ compA[c[0]] = c[1]; });
   var rc = refG(comp.map(function(c){ return c[1]; }));
   h += '<div class="card"><h2>Composição</h2>' + comp.map(function(c){
-    var s = '<div class="lin" style="cursor:default"><span>' + esc(c[0]) + '</span><b>' + brl(c[1]) + pctTxt(c[1], rc.tot) + '</b></div>' + barraG(c[1], rc.max);
+    var s = '<div class="lin" style="cursor:default"><span>' + esc(c[0]) + '</span><b>' + brl(c[1]) + pctTxt(c[1], rc.tot) + '</b></div>' + barraG(c[1], rc.max) + cfVar(c[1], compA[c[0]], 'No mês');
     if (c[2]) { var ks = Object.keys(c[2]).filter(function(k){ return Math.abs(c[2][k]) > 0.004; }); if (ks.length > 1) s += '<div class="cf-sub">' + ks.map(function(k){
       var dt = c[3] && x.det[c[3] + '|' + k], dks = dt ? Object.keys(dt).filter(function(n){ return Math.abs(dt[n]) > 0.004; }) : [];
       if (dks.length < 2) return '<div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(c[2][k]) + '</small></div>';
       return '<div class="lin cf-abre" onclick="cfAbre(this)"><span><small>' + esc(k) + ' <i class="cf-seta">▸</i></small></span><small>' + brl(c[2][k]) + '</small></div>' +
         '<div class="cf-det">' + dks.map(function(n){ return '<div class="lin"><span><small>· ' + esc(n) + '</small></span><small>' + brl(dt[n]) + '</small></div>'; }).join('') + '</div>';
     }).join('') + '</div>'; }
-    return s;
+    if (/^Carteira/.test(c[0])) {
+      s += '<div class="cf-var">Brasil: sem rentabilidade calculada (não há registro do valor aplicado).</div>';
+      if (x.euaDep) { var re = x.euaGanho / x.euaDep * 100; s += '<div class="cf-kp"><div><small>Exterior · depositado</small><b>' + brl(x.euaDep) + '</b></div><div><small>Exterior · ganho</small><b>' + brl(x.euaGanho) + '</b><small>' + (re >= 0 ? '+' : '') + re.toFixed(1).replace('.', ',') + '% sobre o depositado</small></div></div>'; }
+    }
+    if (/^Cripto/.test(c[0]) && x.memeCusto) { var res = x.meme - x.memeCusto, rm = res / x.memeCusto * 100; s += '<div class="cf-kp"><div><small>MemeBot · custos/depósitos</small><b>' + brl(x.memeCusto) + '</b></div><div><small>MemeBot · resultado</small><b>' + brl(res) + '</b><small>' + (rm >= 0 ? '+' : '') + rm.toFixed(1).replace('.', ',') + '%</small></div></div>'; }
+    return s + '<div style="height:6px"></div>';
   }).join('') + (x.k >= COFRE_SEPARA && x.k < COFRE_SEPARA + 12 ? '<div class="nota" style="margin-top:8px">Desde ' + cfRot(COFRE_SEPARA) + ' as contas aparecem separadas em saldo em conta, poupança/caixinhas/CDB e criptomoedas. Antes, tudo entrava em "Saldo em conta"; por isso a comparação por grupo com meses anteriores não é exata. O patrimônio total não muda.</div>' : '') + '</div>';
   // 3. evolução
   var ini = cofre.faixa ? Math.max(0, i - cofre.faixa + 1) : 0, serie = L.slice(ini, i + 1);
@@ -1405,39 +1411,22 @@ function cofreDesenha(){
     [['Gabriel · Salário + Vendas', x.rec.G], ['Martha · Salário + Vendas', x.rec.M], ['Ticket alimentação', x.rec.T]].map(function(c){
       return '<div class="lin" style="cursor:default"><span>' + c[0] + '</span><b>' + brl(c[1]) + pctTxt(c[1], rr.tot) + '</b></div>' + barraG(c[1], rr.max); }).join('') +
     '<div class="gtit">Últimos 12 meses</div>' + cfBarras(L.slice(Math.max(0, i - 11), i + 1)) + '</div>';
-  // 5. investimentos
-  h += '<div class="card"><h2>Investimentos</h2>';
-  var rfT = cfSoma(x.rf), rfA = ant ? cfSoma(ant.rf) : 0;
-  if (rfT) h += '<div class="lin" style="cursor:default"><span>Poupança, caixinhas e CDB</span><b>' + brl(rfT) + '</b></div>' + cfVar(rfT, rfA, 'No mês') +
-    Object.keys(x.rf).filter(function(k){ return x.rf[k]; }).map(function(k){ return '<div class="cf-sub"><div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(x.rf[k]) + '</small></div></div>'; }).join('') + '<div style="height:10px"></div>';
-  if (x.cripto) h += '<div class="lin" style="cursor:default"><span>Criptomoedas</span><b>' + brl(x.cripto) + '</b></div>' + cfVar(x.cripto, ant && ant.cripto, 'No mês') + '<div style="height:10px"></div>';
-  h += '<div class="lin" style="cursor:default"><span>Carteira · Brasil</span><b>' + brl(x.br) + '</b></div>' + cfVar(x.br, ant && ant.br, 'No mês') + cfVar(x.br, dezAnt && dezAnt.br, 'No ano') +
-    '<div class="cf-var" style="margin-bottom:10px">Sem rentabilidade calculada: não há registro do valor aplicado.</div>';
-  if (x.eua) {
-    var re = x.euaDep ? x.euaGanho / x.euaDep * 100 : 0;
-    h += '<div class="lin" style="cursor:default"><span>Carteira · Exterior</span><b>' + brl(x.eua) + '</b></div>' + cfVar(x.eua, ant && ant.eua, 'No mês') +
-      (!x.euaDep ? '' : '<div class="cf-kp"><div><small>Depositado</small><b>' + brl(x.euaDep) + '</b></div><div><small>Ganho</small><b>' + brl(x.euaGanho) + '</b><small>' + (re >= 0 ? '+' : '') + re.toFixed(1).replace('.', ',') + '% sobre o depositado</small></div></div>');
-  }
-  if (x.meme || x.memeCusto) {
-    var res = x.meme - x.memeCusto, rm = x.memeCusto ? res / x.memeCusto * 100 : 0;
-    h += '<div class="lin" style="cursor:default"><span>MemeBot</span><b>' + brl(x.meme) + '</b></div>' + cfVar(x.meme, ant && ant.meme, 'No mês') +
-      (!x.memeCusto ? '' : '<div class="cf-kp"><div><small>Custos / depósitos</small><b>' + brl(x.memeCusto) + '</b></div><div><small>Resultado</small><b>' + brl(res) + '</b><small>' + (rm >= 0 ? '+' : '') + rm.toFixed(1).replace('.', ',') + '%</small></div></div>');
-  }
-  h += '</div>';
   h += '<div class="card cf-largo"><button class="cf-tranca" onclick="cofreTranca()">🔒 Trancar agora</button><div class="nota" style="margin-top:8px;text-align:center">Tranca sozinha depois de ' + COFRE_MIN + ' minutos sem uso ou quando o app sai da tela. Os lançamentos continuam pela planilha.</div></div>';
   t.innerHTML = h;
 }
 // gráfico de linha (patrimônio total), com toque para ver cada mês
 function cfLinha(s){
   if (s.length < 2) return '<div class="resumo">Poucos meses para o gráfico.</div>';
-  var W = 600, H = 200, pl = 8, pr = 8, pt = 14, pb = 22, min = Infinity, max = -Infinity;
+  var W = 600, H = 240, pl = 84, pr = 8, pt = 14, pb = 26, min = Infinity, max = -Infinity;
   s.forEach(function(y){ min = Math.min(min, y.tot); max = Math.max(max, y.tot); });
-  var pad = (max - min) * 0.1 || max * 0.05 || 1; min -= pad; max += pad;
+  var bruto = ((max - min) || max * 0.1 || 1) / 4, pot = Math.pow(10, Math.floor(Math.log10(bruto))), passo = [1, 2, 2.5, 5, 10].map(function(m){ return m * pot; }).filter(function(v){ return v >= bruto; })[0];
+  min = Math.floor(min / passo) * passo; max = Math.ceil(max / passo) * passo; if (max === min) max = min + passo;
+  function rotV(v){ if (oculto) return '•••'; var a = Math.abs(v); return (v < 0 ? '-' : '') + (a >= 1e6 ? (a / 1e6).toFixed(a % 1e6 ? 1 : 0).replace('.', ',') + ' mi' : a >= 1e3 ? Math.round(a / 1e3) + ' mil' : Math.round(a)); }
   function X(j){ return pl + j * (W - pl - pr) / (s.length - 1); } function Y(v){ return pt + (1 - (v - min) / (max - min)) * (H - pt - pb); }
   var pts = s.map(function(y, j){ return X(j).toFixed(1) + ',' + Y(y.tot).toFixed(1); });
   cofre.serie = s.map(function(y){ return [cfRot(y.k), y.tot]; });
   return '<svg class="cf-g" viewBox="0 0 ' + W + ' ' + H + '" onpointerdown="cfToque(event,this)" onpointermove="if(event.buttons||event.pointerType!==\'mouse\')cfToque(event,this)">' +
-    '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="#7a8396" stroke-opacity=".35"/>' +
+    (function(){ var g = ''; for (var v = min; v <= max + passo / 2; v += passo) { var y = Y(v).toFixed(1); g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="#7a8396" stroke-opacity="' + (v === min ? '.5' : '.3') + '"' + (v === min ? '' : ' stroke-dasharray="3 4"') + '/><text x="' + (pl - 6) + '" y="' + (+y + 4) + '" text-anchor="end">' + rotV(v) + '</text>'; } return g; })() +
     '<polygon points="' + X(0).toFixed(1) + ',' + (H - pb) + ' ' + pts.join(' ') + ' ' + X(s.length - 1).toFixed(1) + ',' + (H - pb) + '" fill="var(--g1)" fill-opacity=".14"/>' +
     '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--g1)" stroke-width="2" stroke-linejoin="round"/>' +
     '<circle id="cfPto" r="5" cx="' + X(s.length - 1).toFixed(1) + '" cy="' + Y(s[s.length - 1].tot).toFixed(1) + '" fill="var(--g1)" stroke="#fff" stroke-width="2"/>' +
