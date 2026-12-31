@@ -1233,7 +1233,7 @@ var COFRE_SEPARA = 2027 * 12 + 0, COFRE_MIN = 5, MESES_C = ['jan', 'fev', 'mar',
    + '.cf-msg{min-height:20px;color:#c0392b;font-size:14px;margin-top:8px}.cf-ok{color:#2e7d32}'
    + '.cf-big{font-size:30px;font-weight:bold;margin:4px 0}.cf-var{font-size:13px;color:#7a8396}.cf-var b.up{color:#2e7d32}.cf-var b.dw{color:#c0392b}'
    + '.cf-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.cf-nav button{border:0;background:rgba(127,127,127,.15);color:inherit;border-radius:8px;padding:4px 12px;font-size:16px}'
-   + '.cf-meta{margin-top:10px;font-size:13px;color:#7a8396}.cf-sub{padding-left:16px}.cf-sub .lin{cursor:default;padding:4px 0}'
+   + '.cf-meta{margin-top:10px;font-size:13px;color:#7a8396}.cf-sub{padding-left:16px}.cf-sub .lin{cursor:default;padding:4px 0}.cf-sub .cf-abre{cursor:pointer}.cf-seta{font-style:normal;display:inline-block;transition:transform .15s}.cf-abre.on .cf-seta{transform:rotate(90deg)}.cf-det{display:none;padding-left:16px;opacity:.85}.cf-abre.on+.cf-det{display:block}'
    + '.cf-g{width:100%;height:auto;display:block;margin-top:6px;touch-action:pan-y}.cf-g text{font-size:11px;fill:#7a8396}'
    + '.cf-dica{font-size:13px;min-height:18px;color:#7a8396;text-align:center}'
    + '.cf-kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.cf-kp div{background:rgba(127,127,127,.08);border-radius:10px;padding:8px 10px}.cf-kp small{display:block;color:#7a8396;font-size:12px}.cf-kp b{font-size:16px}'
@@ -1323,15 +1323,17 @@ function cfMes(v){ // número do mês (ano*12+mês) a partir de data ou de texto
 function cfRot(k, curto){ var a = Math.floor(k / 12), m = k % 12; return curto ? MESES_C[m] + '/' + String(a).slice(2) : MESES_C[m] + './' + a; }
 function cofreProcessa(abas){
   var P = (abas['Patrimônio'] && abas['Patrimônio'].v) || [], L = (abas['Lançamentos'] && abas['Lançamentos'].v) || [], meses = {};
-  function mes(k){ return meses[k] || (meses[k] = {k: k, tot: 0, contas: {}, rf: {}, cripto: 0, fgts: {}, br: 0, eua: 0, meme: 0, outros: 0, meta: 0, euaDep: 0, euaGanho: 0, memeCusto: 0, rec: {G: 0, M: 0, T: 0}, desp: 0, temPat: false}); }
+  function mes(k){ return meses[k] || (meses[k] = {k: k, tot: 0, contas: {}, rf: {}, cripto: 0, det: {}, fgts: {}, br: 0, eua: 0, meme: 0, outros: 0, meta: 0, euaDep: 0, euaGanho: 0, memeCusto: 0, rec: {G: 0, M: 0, T: 0}, desp: 0, temPat: false}); }
   P.slice(1).forEach(function(r){
     var k = cfMes(r[0]); if (k == null) return;
     var g = String(r[1] || ''), tit = String(r[2] || ''), it = String(r[3] || ''), val = cfNum(r[4]), noTot = cfNum(r[6]), x = mes(k);
     if (/meta/i.test(g)) { x.meta = val; return; }
     if (noTot) { x.tot += noTot; x.temPat = true; }
+    var grK = /caixinha|cdb|renda fixa/i.test(g) ? 'rf' : /cripto/i.test(g) ? 'cripto' : /conta|poupan|saldo/i.test(g) ? 'contas' : /fgts/i.test(g) ? 'fgts' : '';
+    if (grK && noTot) { var dk = grK + '|' + (tit || 'Outro'), nm = it.replace(new RegExp('^ *' + (tit || '#') + ' *[-–] *', 'i'), '') || it; (x.det[dk] = x.det[dk] || {})[nm] = ((x.det[dk] || {})[nm] || 0) + noTot; }
     if (/caixinha|cdb|renda fixa/i.test(g)) x.rf[tit || 'Outro'] = (x.rf[tit || 'Outro'] || 0) + noTot;
     else if (/cripto/i.test(g)) x.cripto += noTot;
-    else if (/conta|poupan/i.test(g)) x.contas[tit || 'Outro'] = (x.contas[tit || 'Outro'] || 0) + noTot;
+    else if (/conta|poupan|saldo/i.test(g)) x.contas[tit || 'Outro'] = (x.contas[tit || 'Outro'] || 0) + noTot;
     else if (/fgts/i.test(g)) x.fgts[tit || 'Outro'] = (x.fgts[tit || 'Outro'] || 0) + noTot;
     else if (/investimentos br/i.test(g)) x.br += noTot;
     else if (/eua/i.test(g)) { x.eua += noTot; if (/hist.rico de dep/i.test(it)) x.euaDep = val; if (/valor ganho/i.test(it)) x.euaGanho = val; }
@@ -1355,6 +1357,7 @@ function cfVar(v, base, rot){
   var d = v - base, p = d / Math.abs(base) * 100;
   return '<div class="cf-var">' + rot + ': <b class="' + (d >= 0 ? 'up' : 'dw') + '">' + (d >= 0 ? '▲ ' : '▼ ') + (oculto ? '' : brl(Math.abs(d)).replace('R$ ', 'R$ ') + ' · ') + Math.abs(p).toFixed(1).replace('.', ',') + '%</b></div>';
 }
+function cfAbre(e){ e.classList.toggle('on'); }
 function cfSoma(o){ return Object.keys(o).reduce(function(s, k){ return s + o[k]; }, 0); }
 function cofreMes(d){ var n = cofre.dados.lista.length, i = cofre.i < 0 ? n - 1 : cofre.i; cofre.i = Math.max(0, Math.min(n - 1, i + d)); cofreDesenha(); }
 function cofreFaixa(f){ cofre.faixa = f; cofreDesenha(); }
@@ -1375,15 +1378,20 @@ function cofreDesenha(){
   }
   h += '</div>';
   // 2. composição
-  var comp = [['Contas e poupança', cfSoma(x.contas), x.contas], ['Caixinhas e CDB', cfSoma(x.rf), x.rf], ['Criptomoedas', x.cripto, null], ['FGTS', cfSoma(x.fgts), x.fgts],
-    ['BTG', x.br + x.eua, {'Investimentos BR (ações/FII)': x.br, 'Ações EUA': x.eua}], ['MemeBot', x.meme, null], ['Outros', x.outros, null]]
+  var comp = [['Saldo em conta', cfSoma(x.contas), x.contas, 'contas'], ['Poupança, caixinhas e CDB', cfSoma(x.rf), x.rf, 'rf'], ['Criptomoedas', x.cripto + x.meme, {'Nubank (compra direta)': x.cripto, 'MemeBot (robô Empiricus)': x.meme}], ['FGTS', cfSoma(x.fgts), x.fgts, 'fgts'],
+    ['BTG', x.br + x.eua, {'Investimentos BR (ações/FII)': x.br, 'Ações EUA': x.eua}], ['Outros', x.outros, null]]
     .filter(function(c){ return Math.abs(c[1]) > 0.004; });
   var rc = refG(comp.map(function(c){ return c[1]; }));
   h += '<div class="card"><h2>Composição</h2>' + comp.map(function(c){
     var s = '<div class="lin" style="cursor:default"><span>' + esc(c[0]) + '</span><b>' + brl(c[1]) + pctTxt(c[1], rc.tot) + '</b></div>' + barraG(c[1], rc.max);
-    if (c[2]) { var ks = Object.keys(c[2]).filter(function(k){ return Math.abs(c[2][k]) > 0.004; }); if (ks.length > 1) s += '<div class="cf-sub">' + ks.map(function(k){ return '<div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(c[2][k]) + '</small></div>'; }).join('') + '</div>'; }
+    if (c[2]) { var ks = Object.keys(c[2]).filter(function(k){ return Math.abs(c[2][k]) > 0.004; }); if (ks.length > 1) s += '<div class="cf-sub">' + ks.map(function(k){
+      var dt = c[3] && x.det[c[3] + '|' + k], dks = dt ? Object.keys(dt).filter(function(n){ return Math.abs(dt[n]) > 0.004; }) : [];
+      if (dks.length < 2) return '<div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(c[2][k]) + '</small></div>';
+      return '<div class="lin cf-abre" onclick="cfAbre(this)"><span><small>' + esc(k) + ' <i class="cf-seta">▸</i></small></span><small>' + brl(c[2][k]) + '</small></div>' +
+        '<div class="cf-det">' + dks.map(function(n){ return '<div class="lin"><span><small>· ' + esc(n) + '</small></span><small>' + brl(dt[n]) + '</small></div>'; }).join('') + '</div>';
+    }).join('') + '</div>'; }
     return s;
-  }).join('') + (x.k >= COFRE_SEPARA && x.k < COFRE_SEPARA + 12 ? '<div class="nota" style="margin-top:8px">Desde ' + cfRot(COFRE_SEPARA) + ' as contas aparecem separadas em saldo, caixinhas/CDB e criptomoedas. Antes, tudo estava em "Contas e poupança"; por isso a comparação por grupo com meses anteriores não é exata. O patrimônio total não muda.</div>' : '') + '</div>';
+  }).join('') + (x.k >= COFRE_SEPARA && x.k < COFRE_SEPARA + 12 ? '<div class="nota" style="margin-top:8px">Desde ' + cfRot(COFRE_SEPARA) + ' as contas aparecem separadas em saldo em conta, poupança/caixinhas/CDB e criptomoedas. Antes, tudo entrava em "Saldo em conta"; por isso a comparação por grupo com meses anteriores não é exata. O patrimônio total não muda.</div>' : '') + '</div>';
   // 3. evolução
   var ini = cofre.faixa ? Math.max(0, i - cofre.faixa + 1) : 0, serie = L.slice(ini, i + 1);
   h += '<div class="card"><h2>Evolução do patrimônio</h2><div class="chips" style="margin:6px 0">' +
@@ -1400,7 +1408,7 @@ function cofreDesenha(){
   // 5. investimentos
   h += '<div class="card"><h2>Investimentos</h2>';
   var rfT = cfSoma(x.rf), rfA = ant ? cfSoma(ant.rf) : 0;
-  if (rfT) h += '<div class="lin" style="cursor:default"><span>Caixinhas e CDB</span><b>' + brl(rfT) + '</b></div>' + cfVar(rfT, rfA, 'No mês') +
+  if (rfT) h += '<div class="lin" style="cursor:default"><span>Poupança, caixinhas e CDB</span><b>' + brl(rfT) + '</b></div>' + cfVar(rfT, rfA, 'No mês') +
     Object.keys(x.rf).filter(function(k){ return x.rf[k]; }).map(function(k){ return '<div class="cf-sub"><div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(x.rf[k]) + '</small></div></div>'; }).join('') + '<div style="height:10px"></div>';
   if (x.cripto) h += '<div class="lin" style="cursor:default"><span>Criptomoedas</span><b>' + brl(x.cripto) + '</b></div>' + cfVar(x.cripto, ant && ant.cripto, 'No mês') + '<div style="height:10px"></div>';
   h += '<div class="lin" style="cursor:default"><span>BTG · Investimentos BR</span><b>' + brl(x.br) + '</b></div>' + cfVar(x.br, ant && ant.br, 'No mês') + cfVar(x.br, dezAnt && dezAnt.br, 'No ano') +
