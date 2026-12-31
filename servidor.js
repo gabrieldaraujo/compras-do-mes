@@ -943,6 +943,7 @@ var lerNotificacao_ = function lerNotificacao_(app, titulo, texto) {
   if (/\bbtg\b/.test(n) && pag === 'Pix') catSug = 'Investimentos';
   return { valor: valor, loja: loja, pag: pag, catSug: catSug };
 };
+var lojaChave_ = function lojaChave_(l) { return txt_(l).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); };
 var appDetectadas = function appDetectadas() {
   var ss = planilhaApp_(), tz = ss.getSpreadsheetTimeZone(), s = ss.getSheetByName('Detectadas');
   if (!s || s.getLastRow() < 2) return { itens: [] };
@@ -961,14 +962,16 @@ var appDetectadas = function appDetectadas() {
   rows.forEach(function (r) {
     if (!/^(Registrada|Descartada)/.test(txt_(r[6])) || !(r[1] instanceof Date)) return;
     var L = lerNotificacao_(txt_(r[3]), txt_(r[4]), txt_(r[5]));
-    if (L.valor) feitas.push({ quem: txt_(r[2]), app: txt_(r[3]), c: !!L.carteira, v: L.valor, t: r[1].getTime() });
+    if (L.valor) feitas.push({ quem: txt_(r[2]), app: txt_(r[3]), c: !!L.carteira, v: L.valor, t: r[1].getTime(), l: lojaChave_(L.loja) });
   });
-  function mesma(a, b) { return a.quem === b.quem && a.c !== b.c && Math.abs(a.v - b.v) < 0.005 && Math.abs(a.t - b.t) <= 15 * 60000; }
+  // lojas diferentes (ex.: JAE TRANSPOR*818115 e *818133) são compras diferentes, mesmo com o mesmo valor
+  function mesma(a, b) { return a.quem === b.quem && a.c !== b.c && Math.abs(a.v - b.v) < 0.005 && Math.abs(a.t - b.t) <= 15 * 60000 &&
+    (!a.l || !b.l || a.l.indexOf(b.l) >= 0 || b.l.indexOf(a.l) >= 0); }
   rows.forEach(function (r, i) {
     if (txt_(r[6]) !== 'Nova') return;
     var L = lerNotificacao_(txt_(r[3]), txt_(r[4]), txt_(r[5]));
     if (L.ignorar) { s.getRange(i + 2, 7).setValue('Ignorada (' + L.ignorar + ')'); return; }
-    var quando = r[1] instanceof Date ? r[1] : new Date(), dup = '', eu = { quem: txt_(r[2]), app: txt_(r[3]), c: !!L.carteira, v: L.valor, t: quando.getTime() };
+    var quando = r[1] instanceof Date ? r[1] : new Date(), dup = '', eu = { quem: txt_(r[2]), app: txt_(r[3]), c: !!L.carteira, v: L.valor, t: quando.getTime(), l: lojaChave_(L.loja) };
     if (feitas.some(function (f) { return mesma(f, eu); })) { s.getRange(i + 2, 7).setValue('Agrupada (mesma compra)'); return; }
     var par = null;
     for (var q = 0; q < itens.length && !par; q++) if (mesma(itens[q].k, eu) && itens[q].ids.length === 1) par = itens[q];
