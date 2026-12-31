@@ -191,8 +191,8 @@ body.escuro .up{color:#ff7a7a}body.escuro .dw{color:#5fd38a}
 </div>
 <div id="telaLis" style="display:none">
 
-<div class="card"><h2>Lançado no app, por categoria <small>(toque para ver os itens)</small></h2><div id="cats"></div></div>
-<div class="card"><h2>Por forma de pagamento <small>(toque para ver os itens)</small></h2><div id="pags"></div></div>
+<div class="colEsq"><div class="card"><h2>Lançado no app, por categoria <small>(toque para ver os itens)</small></h2><div id="cats"></div></div>
+<div class="card"><h2>Por forma de pagamento <small>(toque para ver os itens)</small></h2><div id="pags"></div></div></div>
 <div class="card" id="cardUlt"><h2>Lançamentos <small>(toque para editar)</small></h2><div id="ult"></div></div>
 </div>
 <div id="telaCat" style="display:none"></div>
@@ -511,7 +511,7 @@ function desenhaCat(){
   var r = catDados, t = r.tot, h = '';
   var sem = t.total - t.invest, semAnt = t.ant - t.investAnt;
   h += '<div class="aviso">Atualiza na hora. Cartão de crédito entra quando a fatura é importada. Não é o fechamento do mês (esse fica no Painel).</div>';
-  h += '<div class="card"><h2>Quanto saiu este mês <small>(cartões + app)</small></h2>';
+  h += '<div class="card" id="cQuanto"><h2>Quanto saiu este mês <small>(cartões + app)</small></h2>';
   h += '<div class="kp"><div><small>Gastos sem investimentos</small><b>'+brl(sem)+'</b>'+difCat(sem, semAnt)+'</div>';
   h += '<div><small>Total do mês</small><b>'+brl(t.total)+'</b></div></div>';
   function linForma(f, k) {
@@ -539,7 +539,7 @@ function desenhaCat(){
   }
   h += '<div class="lin"><span>Mês anterior (sem investimentos)</span><b>'+brl(semAnt)+'</b></div></div>';
   var max = 0, totC = 0; r.cats.forEach(function(c){ if (!/^investiment/i.test(c.nome) && c.v > 0) { totC += c.v; if (c.v > max) max = c.v; } });
-  h += '<div class="card"><h2>Categorias <small>(toque para ver os itens)</small></h2>';
+  h += '<div class="card" id="cCats"><h2>Categorias <small>(toque para ver os itens)</small></h2>';
   if (!r.cats.length) h += '<div class="resumo">Nenhum gasto neste mês ainda.</div>';
   r.cats.forEach(function(c, i){
     var pct = (max > 0 && !/^investiment/i.test(c.nome)) ? Math.min(100, Math.max(0, c.v / max * 100)) : 0;
@@ -1141,6 +1141,18 @@ var grafAberto = { lis: false, cat: false }, grafToque = {};
    + 'body.escuro{--g1:#338ced;--g1f:#84b9f3;--gant:#4a505a;--g2:#e76624;--g3:#00a888}body.escuro .gtit{color:#e6e8ec}'
    + 'body.escuro .gcol{border-color:#343943}';
   st.textContent += '.pc{font-weight:normal;color:#7a8396;margin-left:6px;font-size:12px;display:inline-block;min-width:30px;text-align:right}.bar.gb{height:4px;margin:-6px 0 6px}.bar.gb i{height:4px}body.escuro .pc{color:#9aa1ad}';
+  // versão para tablet (tela larga): conteúdo centralizado e cards lado a lado
+  st.textContent += '@media (min-width:760px){'
+   + 'header,header.fixo{padding-left:max(16px,calc((100vw - 1180px)/2 + 12px))!important;padding-right:max(16px,calc((100vw - 1180px)/2 + 12px))!important}'
+   + '#telaLan,#telaLis,#telaCat,#telaPen{max-width:1180px;margin:0 auto}'
+   + '#telaLan{max-width:720px}'
+   + '#telaLis:not([style*=none]),#telaCat:not([style*=none]),#telaPen:not([style*=none]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}'
+   + '#telaLis>*,#telaCat>*,#telaPen>*{grid-column:1/-1}'
+   + '#telaLis>.colEsq{grid-column:1}#telaLis>#cardUlt{grid-column:2}'
+   + '#telaCat>#cQuanto{grid-column:1}#telaCat>#cCats{grid-column:2}'
+   + '#telaPen>.pend{grid-column:auto}'
+   + '.lin{font-size:15px}.card{padding:16px 18px}'
+   + '}';
   document.head.appendChild(st);
 
 })();
