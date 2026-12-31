@@ -1379,7 +1379,7 @@ function cofreDesenha(){
   h += '</div>';
   // 2. composição
   var comp = [['Saldo em conta', cfSoma(x.contas), x.contas, 'contas'], ['Poupança, caixinhas e CDB', cfSoma(x.rf), x.rf, 'rf'], ['Criptomoedas', x.cripto + x.meme, {'Nubank (compra direta)': x.cripto, 'MemeBot (robô Empiricus)': x.meme}], ['FGTS', cfSoma(x.fgts), x.fgts, 'fgts'],
-    ['Carteira de investimentos', x.br + x.eua, {'Brasil (ações, FII, Tesouro, renda fixa)': x.br, 'Exterior (ações EUA)': x.eua}], ['Outros', x.outros, null]]
+    ['Carteira de investimentos', x.br + x.eua, {'Brasil (ações, FII, Tesouro, renda fixa)': x.br, 'Exterior (ações, fundos, REITs)': x.eua}], ['Outros', x.outros, null]]
     .filter(function(c){ return Math.abs(c[1]) > 0.004; });
   var rc = refG(comp.map(function(c){ return c[1]; }));
   h += '<div class="card"><h2>Composição</h2>' + comp.map(function(c){
@@ -1415,7 +1415,7 @@ function cofreDesenha(){
     '<div class="cf-var" style="margin-bottom:10px">Sem rentabilidade calculada: não há registro do valor aplicado.</div>';
   if (x.eua) {
     var re = x.euaDep ? x.euaGanho / x.euaDep * 100 : 0;
-    h += '<div class="lin" style="cursor:default"><span>Carteira · Exterior (ações EUA)</span><b>' + brl(x.eua) + '</b></div>' + cfVar(x.eua, ant && ant.eua, 'No mês') +
+    h += '<div class="lin" style="cursor:default"><span>Carteira · Exterior</span><b>' + brl(x.eua) + '</b></div>' + cfVar(x.eua, ant && ant.eua, 'No mês') +
       (!x.euaDep ? '' : '<div class="cf-kp"><div><small>Depositado</small><b>' + brl(x.euaDep) + '</b></div><div><small>Ganho</small><b>' + brl(x.euaGanho) + '</b><small>' + (re >= 0 ? '+' : '') + re.toFixed(1).replace('.', ',') + '% sobre o depositado</small></div></div>');
   }
   if (x.meme || x.memeCusto) {
