@@ -1233,7 +1233,7 @@ var COFRE_SEPARA = 2027 * 12 + 0, COFRE_MIN = 5, MESES_C = ['jan', 'fev', 'mar',
    + '.cf-msg{min-height:20px;color:#c0392b;font-size:14px;margin-top:8px}.cf-ok{color:#2e7d32}'
    + '.cf-big{font-size:30px;font-weight:bold;margin:4px 0}.cf-var{font-size:13px;color:#7a8396}.cf-var b.up{color:#2e7d32}.cf-var b.dw{color:#c0392b}'
    + '.cf-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.cf-nav button{border:0;background:rgba(127,127,127,.15);color:inherit;border-radius:8px;padding:4px 12px;font-size:16px}'
-   + '.cf-meta{margin-top:10px;font-size:13px;color:#7a8396}.cf-sub{padding-left:16px}.cf-sub .lin{cursor:default;padding:4px 0}.cf-sub .cf-abre{cursor:pointer}.cf-seta{font-style:normal;display:inline-block;transition:transform .15s}.cf-abre.on .cf-seta{transform:rotate(90deg)}.cf-det{display:none;padding-left:16px;opacity:.85}.cf-abre.on+.cf-det{display:block}'
+   + '.cf-meta{margin-top:10px;font-size:13px;color:#7a8396}.cf-sub{padding-left:16px}.cf-sub .lin{cursor:default;padding:4px 0}.cf-sub .cf-abre{cursor:pointer}.cf-seta{font-style:normal;display:inline-block;transition:transform .15s}.cf-abre.on .cf-seta{transform:rotate(90deg)}.cf-vr{text-align:right}.cf-vp{display:block;font-style:normal;font-size:11px;color:#7a8396}.cf-vp.cf-su{color:#2e9e44}.cf-vp.cf-sd{color:#d64535}.cf-det{display:none;padding-left:16px;opacity:.85}.cf-abre.on+.cf-det{display:block}'
    + '.cf-g{width:100%;height:auto;display:block;margin-top:6px;touch-action:pan-y}.cf-g text{font-size:17px;fill:#7a8396}'
    + '.cf-dica{font-size:13px;min-height:18px;color:#7a8396;text-align:center}'
    + '.cf-kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.cf-kp div{background:rgba(127,127,127,.08);border-radius:10px;padding:8px 10px}.cf-kp small{display:block;color:#7a8396;font-size:12px}.cf-kp b{font-size:16px}'
@@ -1380,17 +1380,21 @@ function cofreDesenha(){
   // 2. composição
   function compDe(m){ return [['Saldo em conta', cfSoma(m.contas), m.contas, 'contas'], ['Poupança, caixinhas e CDB', cfSoma(m.rf), m.rf, 'rf'], ['Criptomoedas', m.cripto + m.meme, {'Nubank (compra direta)': m.cripto, 'MemeBot (robô Empiricus)': m.meme}], ['FGTS', cfSoma(m.fgts), m.fgts, 'fgts'],
     ['Carteira de investimentos', m.br + m.eua, {'Brasil (ações, FII, Tesouro, renda fixa)': m.br, 'Exterior (ações, fundos, REITs)': m.eua}], ['Outros', m.outros, null]]; }
-  var comp = compDe(x).filter(function(c){ return Math.abs(c[1]) > 0.004; }), compA = {};
-  if (ant) compDe(ant).forEach(function(c){ compA[c[0]] = c[1]; });
+  var comp = compDe(x).filter(function(c){ return Math.abs(c[1]) > 0.004; }), compA = {}, compAS = {};
+  if (ant) compDe(ant).forEach(function(c){ compA[c[0]] = c[1]; compAS[c[0]] = c[2] || {}; });
+  function vp(v, b){ if (!ant) return ''; b = b || 0; if (Math.abs(b) < 0.005) return Math.abs(v) < 0.005 ? '' : '<i class="cf-vp">novo</i>'; var d = v - b, pc = d / Math.abs(b) * 100; if (Math.abs(d) < 0.005) return '<i class="cf-vp">= mês anterior</i>'; return '<i class="cf-vp ' + (d >= 0 ? 'cf-su' : 'cf-sd') + '">' + (d >= 0 ? '▲ ' : '▼ ') + (oculto ? '' : brl(Math.abs(d)) + ' · ') + Math.abs(pc).toFixed(1).replace('.', ',') + '%</i>'; }
   var rc = refG(comp.map(function(c){ return c[1]; }));
   h += '<div class="card"><h2>Composição</h2>' + comp.map(function(c){
-    var s = '<div class="lin" style="cursor:default"><span>' + esc(c[0]) + '</span><b>' + brl(c[1]) + pctTxt(c[1], rc.tot) + '</b></div>' + barraG(c[1], rc.max) + cfVar(c[1], compA[c[0]], 'No mês');
+    var s = '<div class="lin" style="cursor:default"><span>' + esc(c[0]) + '</span><b>' + brl(c[1]) + pctTxt(c[1], rc.tot) + '</b></div>' + barraG(c[1], rc.max) + (ant && !compA[c[0]] ? '<div class="cf-var">No mês: sem dado no mês anterior (grupo novo)</div>' : cfVar(c[1], compA[c[0]], 'No mês'));
+    var aS = compAS[c[0]] || {};
     if (c[2]) { var ks = Object.keys(c[2]).filter(function(k){ return Math.abs(c[2][k]) > 0.004; });
     if (c[3] === 'fgts') ['Martha', 'Gabriel'].forEach(function(t){ if (ks.indexOf(t) < 0) { ks.unshift(t); c[2][t] = 0; } }); if (ks.length > 1) s += '<div class="cf-sub">' + ks.map(function(k){
       var dt = c[3] && x.det[c[3] + '|' + k], dks = dt ? Object.keys(dt).filter(function(n){ return Math.abs(dt[n]) > 0.004; }) : [];
-      if (dks.length < 2) return '<div class="lin"><span><small>' + esc(k) + '</small></span><small>' + brl(c[2][k]) + '</small></div>';
-      return '<div class="lin cf-abre" onclick="cfAbre(this)"><span><small>' + esc(k) + ' <i class="cf-seta">▸</i></small></span><small>' + brl(c[2][k]) + '</small></div>' +
-        '<div class="cf-det">' + dks.map(function(n){ return '<div class="lin"><span><small>· ' + esc(n) + '</small></span><small>' + brl(dt[n]) + '</small></div>'; }).join('') + '</div>';
+      var vk = '<small class="cf-vr">' + brl(c[2][k]) + vp(c[2][k], aS[k]) + '</small>';
+      if (dks.length < 2) return '<div class="lin"><span><small>' + esc(k) + '</small></span>' + vk + '</div>';
+      var dA = (ant && ant.det[c[3] + '|' + k]) || {};
+      return '<div class="lin cf-abre" onclick="cfAbre(this)"><span><small>' + esc(k) + ' <i class="cf-seta">▸</i></small></span>' + vk + '</div>' +
+        '<div class="cf-det">' + dks.map(function(n){ return '<div class="lin"><span><small>· ' + esc(n) + '</small></span><small class="cf-vr">' + brl(dt[n]) + vp(dt[n], dA[n]) + '</small></div>'; }).join('') + '</div>';
     }).join('') + '</div>'; }
     if (/^Carteira/.test(c[0])) {
       s += '<div class="cf-var">Brasil: sem rentabilidade calculada (não há registro do valor aplicado).</div>';
