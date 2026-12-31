@@ -549,7 +549,11 @@ var categoriasApp_ = function categoriasApp_(ss) {
   var v = s.getRange(2, 10, Math.max(n - 1, 1), 1).getValues();
   var out = [];
   v.forEach(function (r) { var t = txt_(r[0]); if (t) out.push(t); });
-  return out;
+  // em ordem alfabética (sem diferenciar acentos); "Outros (revisar)" fica por último
+  return out.sort(function (a, b) {
+    var oa = /^outros/i.test(a), ob = /^outros/i.test(b);
+    return oa !== ob ? (oa ? 1 : -1) : a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
+  });
 };
 var normApp_ = function normApp_(t) {
   return txt_(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
@@ -797,11 +801,12 @@ var appPendencias = function appPendencias() {
   return { itens: out, categorias: categoriasApp_(ss) };
 };
 var appResponder = function appResponder(p) {
-  var texto = txt_(p.texto), cat = txt_(p.cat);
-  if (!texto && !cat) throw new Error('Escreva o que foi a compra (ou escolha a categoria).');
+  var texto = txt_(p.texto), cat = txt_(p.cat), para = txt_(p.para);
+  if (para && ['Casal', 'Gabriel', 'Martha'].indexOf(para) < 0) para = '';
+  if (!texto && !cat && !para) throw new Error('Escreva o que foi a compra (ou escolha a categoria).');
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    var ss = planilhaApp_(), quem = txt_(p.quem), carimbo = (texto || 'Categoria: ' + cat) + (quem ? ' — ' + quem : '');
+    var ss = planilhaApp_(), quem = txt_(p.quem), carimbo = (texto || (cat ? 'Categoria: ' + cat : '')) + (para ? (texto || cat ? ' · ' : '') + 'De: ' + para : '') + (quem ? ' — ' + quem : '');
     if (p.fonte === 'cartoes') {
       var s = ss.getSheetByName('Cartões'), c = colResposta_(s, 9), row = Number(p.ref);
       var r = s.getRange(row, 1, 1, 6).getValues()[0];
@@ -815,6 +820,7 @@ var appResponder = function appResponder(p) {
       if (!achou) throw new Error('Lançamento não encontrado.');
       sp.getRange(achou, cp).setValue(carimbo);
       if (cat) sp.getRange(achou, 5).setValue(cat);
+      if (para) sp.getRange(achou, 8).setValue(para); // coluna Para quem
     }
   } finally { lock.releaseLock(); }
   return appPendencias();

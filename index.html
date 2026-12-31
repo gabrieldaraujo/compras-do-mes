@@ -894,6 +894,9 @@ function juntaPedidos_(res, qtd){
 
 var pend = {dados: null, pessoa: '', verResp: false, tipo: ''};
 (function(){
+  var st = document.createElement('style');
+  st.textContent = '.ppara{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:15px;margin:2px 0 8px;color:#7a8396}.ppara label{display:flex;align-items:center;gap:5px;margin:0;font-size:15px;color:#1f2a44}.ppara input{width:18px;height:18px;margin:0}body.escuro .ppara label{color:#e6e8ec}body.escuro .ppara{color:#9aa1ad}';
+  document.head.appendChild(st);
   var b = document.createElement('button'); b.id = 'abaP'; b.title = 'Pendências';
   b.innerHTML = '!<span id="penN"></span>'; b.onclick = function(){ mostraAba('pen'); };
   document.querySelector('.abas').appendChild(b);
@@ -939,9 +942,11 @@ function penDesenha(){
       '<div class="porig">' + esc(x.data) + ' · ' + esc(x.origem) + '</div>' +
       '<div class="pmot">' + (x.motivo === 'Não identificada' ? '❓ Não identificada' : '🔎 ' + esc(x.motivo)) + '</div>' +
       '<textarea id="pt' + k + '" rows="2" placeholder="O que foi essa compra? Ex.: presente da Rose, estacionamento..."></textarea>' +
+      '<div class="ppara"><span>De quem é:</span>' + ['Casal', 'Gabriel', 'Martha'].map(function(p){ return '<label><input type="radio" name="pp' + k + '" value="' + p + '">' + p + '</label>'; }).join('') + '</div>' +
       '<div class="pacao"><select id="pc' + k + '" class="fcat"><option value="">Categoria (se souber)</option>' +
       pend.dados.categorias.filter(function(c){ return !/^outros/i.test(c); }).map(function(c){ return '<option>' + esc(c) + '</option>'; }).join('') +
-      '</select><button onclick="penSalva(' + k + ')">Salvar</button></div></div>';
+      '</select><button onclick="penSalva(' + k + ')">Salvar</button></div>' +
+      '</div>';
   });
   var rs = it.filter(function(x){ return x.resposta && x.pessoa === pend.pessoa; });
   if (rs.length){
@@ -953,11 +958,12 @@ function penDesenha(){
 }
 function penSalva(k){
   var x = pend.dados.itens[k], texto = document.getElementById('pt' + k).value.trim(), cat = document.getElementById('pc' + k).value;
-  if (!texto && !cat){ document.getElementById('pt' + k).focus(); return; }
+  var pr = document.querySelector('input[name="pp' + k + '"]:checked'), para = pr ? pr.value : '';
+  if (!texto && !cat && !para){ document.getElementById('pt' + k).focus(); return; }
   var c = document.getElementById('pd' + k); c.style.opacity = .5;
   google.script.run.withSuccessHandler(function(r){ pend.dados = r; penBadge(); penDesenha(); catDados = null; })
     .withFailureHandler(function(e){ c.style.opacity = 1; alert('Não deu para salvar: ' + (e && e.message ? e.message : e)); })
-    .appResponder({fonte: x.fonte, ref: x.ref, desc: x.desc, valor: x.valor, texto: texto, cat: cat,
+    .appResponder({fonte: x.fonte, ref: x.ref, desc: x.desc, valor: x.valor, texto: texto, cat: cat, para: para,
                    quem: (typeof donoAtual === 'function' && donoAtual()) || ''});
 }
 
