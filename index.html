@@ -1457,4 +1457,82 @@ function cfBarras(s){
   });
   return '<svg class="cf-g" viewBox="0 0 ' + W + ' ' + H + '">' + h + '</svg><div class="cf-leg"><span><i style="background:var(--g1)"></i>Gabriel</span><span><i style="background:var(--g2)"></i>Martha</span><span><i style="background:var(--g3)"></i>Ticket</span></div>';
 }
+
+var MESES_G = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], mmDados = {};
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '.mm-g{width:100%;height:auto;display:block;margin-top:6px;touch-action:pan-y}.mm-g text{font-size:15px;fill:#7a8396}'
+   + '.mm-g .mm-val{font-size:14px;fill:currentColor;font-weight:bold}.mm-g .mm-pc{font-size:13px}.mm-g .mm-up{fill:#2e9e44}.mm-g .mm-dw{fill:#d64535}.mm-g rect{cursor:pointer}'
+   + '.mm-dica{font-size:13px;min-height:18px;color:#7a8396;text-align:center;margin-top:4px}.mm-dica b{color:inherit}'
+   + '.mm-dica .mm-up{color:#2e9e44}.mm-dica .mm-dw{color:#d64535}'
+   + '@media (min-width:760px){#mmLis>.mm-card,#telaCat>.mm-card{grid-column:auto}}';
+  document.head.appendChild(st);
+})();
+function mmRot(k){ return MESES_G[k % 12] + '/' + String(Math.floor(k / 12)).slice(2); }
+function mmCurto(v){ if (oculto) return '•••'; var a = Math.abs(v); return a >= 1e6 ? (a / 1e6).toFixed(1).replace('.', ',') + ' mi' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1).replace('.', ',') + ' mil' : String(Math.round(a)); }
+function mmVar(v, b){ if (!(b > 0)) return null; return (v - b) / b * 100; }
+// gráfico de colunas; chave = 'lis', 'cat', 'lisC' ou 'catC'
+function mmSvg(chave, hist){
+  mmDados[chave] = hist;
+  var W = 600, H = 270, pl = 56, pr = 6, pt = 46, pb = 26, n = hist.length, max = 0;
+  hist.forEach(function(h){ if (h[1] > max) max = h[1]; });
+  if (!(max > 0)) return '<div class="resumo">Sem valores nos últimos meses.</div>';
+  var bruto = max / 4, pot = Math.pow(10, Math.floor(Math.log10(bruto))), passo = [1, 2, 2.5, 5, 10].map(function(m){ return m * pot; }).filter(function(v){ return v >= bruto; })[0], top = Math.ceil(max / passo) * passo;
+  function Y(v){ return pt + (1 - v / top) * (H - pt - pb); }
+  var larg = (W - pl - pr) / n, bw = Math.max(8, larg * 0.66), g = '';
+  for (var v = 0; v <= top + passo / 2; v += passo) {
+    var y = Y(v).toFixed(1);
+    g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="#7a8396" stroke-opacity="' + (v === 0 ? '.5' : '.22') + '"' + (v === 0 ? '' : ' stroke-dasharray="3 4"') + '/>'
+      + '<text x="' + (pl - 6) + '" y="' + (+y + 5) + '" text-anchor="end">' + mmCurto(v) + '</text>';
+  }
+  hist.forEach(function(h, j){
+    var x = pl + j * larg + (larg - bw) / 2, cx = (x + bw / 2).toFixed(1), y = Y(Math.max(0, h[1])), alt = (H - pb) - y, ult = j === n - 1;
+    g += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, alt).toFixed(1) + '" rx="3" fill="var(--g1)" fill-opacity="' + (ult ? '1' : '.55') + '" data-q="' + chave + '" data-j="' + j + '" onclick="mmToque(this)"/>';
+    if (h[1] > 0) {
+      g += '<text class="mm-val" x="' + cx + '" y="' + (y - 20).toFixed(1) + '" text-anchor="middle">' + mmCurto(h[1]) + '</text>';
+      var p = j ? mmVar(h[1], hist[j - 1][1]) : null;
+      if (p !== null) g += '<text class="mm-pc ' + (p > 0 ? 'mm-dw' : 'mm-up') + '" x="' + cx + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle">' + (p > 0 ? '+' : '') + Math.round(p) + '%</text>';
+    }
+    g += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + MESES_G[h[0] % 12] + '</text>';
+  });
+  return '<svg class="mm-g" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg><div class="mm-dica" id="mmDica_' + chave + '">' + mmTexto(chave, n - 1) + '</div>';
+}
+var mmCat = {}, mmHC = {};
+// os dois cards: geral e por categoria
+function mmCard(qual, r, oQue, nota){
+  if (!r || !r.hist || !r.hist.length) return '';
+  var h = '<div class="card mm-card"><h2>Mês a mês <small>(' + oQue + ')</small></h2>' + mmSvg(qual, r.hist)
+    + '<div class="gnota">Em cima de cada coluna: o total do mês e a variação contra o mês anterior. Toque numa coluna para ver o valor.' + (nota ? ' ' + nota : '') + '</div></div>';
+  var hc = r.histCat || {}, cs = Object.keys(hc).filter(function(c){ return !/^investiment/i.test(c); });
+  function tot(c){ return hc[c].reduce(function(s, x){ return s + x[1]; }, 0); }
+  cs.sort(function(a, b){ return tot(b) - tot(a); });
+  mmHC[qual] = hc;
+  if (cs.length) {
+    if (cs.indexOf(mmCat[qual]) < 0) mmCat[qual] = cs[0];
+    h += '<div class="card mm-card"><h2>Mês a mês por categoria</h2><select class="fcat" data-q="' + qual + '" onchange="mmFiltra(this)">'
+      + cs.slice().sort(function(a, b){ return a.localeCompare(b, 'pt-BR'); }).map(function(c){ return '<option' + (c === mmCat[qual] ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>'
+      + '<div id="mmCatG_' + qual + '">' + mmSvg(qual + 'C', hc[mmCat[qual]]) + '</div></div>';
+  }
+  return h;
+}
+function mmFiltra(sel){ var q = sel.dataset.q; mmCat[q] = sel.value; var d = document.getElementById('mmCatG_' + q); if (d && mmHC[q] && mmHC[q][sel.value]) d.innerHTML = mmSvg(q + 'C', mmHC[q][sel.value]); }
+function mmTexto(qual, j){
+  var h = mmDados[qual]; if (!h || !h[j]) return '';
+  var t = '<b>' + mmRot(h[j][0]) + '</b> · ' + brl(h[j][1]);
+  if (j) { var b = h[j - 1][1], d = h[j][1] - b, p = mmVar(h[j][1], b);
+    t += ' · <span class="' + (d > 0 ? 'mm-dw' : 'mm-up') + '">' + (d > 0 ? '▲ ' : '▼ ') + (oculto ? '' : brl(Math.abs(d)) + ' ') + (p === null ? '' : '(' + Math.abs(p).toFixed(1).replace('.', ',') + '%)') + '</span> vs ' + mmRot(h[j - 1][0]); }
+  return t;
+}
+function mmToque(el){ var d = document.getElementById('mmDica_' + el.dataset.q); if (d) d.innerHTML = mmTexto(el.dataset.q, +el.dataset.j); }
+// Lançamentos do mês: cards no fim da aba
+function mmLis(r){
+  var t = document.getElementById('telaLis'); if (!t || !r) return;
+  var c = document.getElementById('mmLis'); if (!c) { c = document.createElement('div'); c.id = 'mmLis'; c.style.display = 'contents'; t.appendChild(c); }
+  c.innerHTML = mmCard('lis', r, 'lançado no app, sem investimentos', '');
+}
+var _renderMM = render;
+render = function(r){ _renderMM(r); try { mmLis(r); } catch (e) {} };
+// Pagamentos do mês: card no fim da aba
+var _desenhaCatMM = desenhaCat;
+desenhaCat = function(){ _desenhaCatMM(); try { var t = document.getElementById('telaCat'); if (t && catDados) t.insertAdjacentHTML('beforeend', mmCard('cat', catDados, 'cartões + app, sem investimentos', 'O cartão de crédito entra quando a fatura é importada, então o mês atual pode estar incompleto.')); } catch (e) {} };
 </script></body></html>

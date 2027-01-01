@@ -558,6 +558,16 @@ var categoriasApp_ = function categoriasApp_(ss) {
 var normApp_ = function normApp_(t) {
   return txt_(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 };
+var histApp_ = function histApp_(mapa, y, m) {
+  var fim = y * 12 + m - 1, out = [];
+  for (var k = fim - 11; k <= fim; k++) out.push([k, Math.round((mapa[k] || 0) * 100) / 100]);
+  return out;
+};
+var histCatApp_ = function histCatApp_(mapa, y, m) {
+  var out = {};
+  Object.keys(mapa).forEach(function (c) { var h = histApp_(mapa[c], y, m); if (h.some(function (x) { return Math.abs(x[1]) > 0.004; })) out[c] = h; });
+  return out;
+};
 var appDados = function appDados(mesIso) {
   var ss = planilhaApp_();
   var tz = ss.getSpreadsheetTimeZone();
@@ -567,11 +577,12 @@ var appDados = function appDados(mesIso) {
   var s = abaCompras_(ss);
   var n = s.getLastRow();
   var linhas = n < 2 ? [] : s.getRange(2, 1, n - 1, 10).getValues();
-  var total = 0, porCat = {}, porPag = {}, porQuem = { Gabriel: 0, Martha: 0 }, lista = [], memoria = {}, invest = 0;
+  var total = 0, porCat = {}, porPag = {}, porQuem = { Gabriel: 0, Martha: 0 }, lista = [], memoria = {}, invest = 0, histM = {}, histC = {};
   linhas.forEach(function (r) {
     r = r.slice(); r[6] = pagReal_(r[6], r[3]);
     var dn = normApp_(r[3]); if (dn && r[4]) memoria[dn] = txt_(r[4]);
     var ym = anoMes_(r[1], tz) || anoMes_(r[0], tz);
+    if (ym && !/^investiment/i.test(txt_(r[4]))) { var hk = ym.y * 12 + ym.m - 1; histM[hk] = (histM[hk] || 0) + num_(r[5]); var hc = histC[txt_(r[4]) || 'Sem categoria'] || (histC[txt_(r[4]) || 'Sem categoria'] = {}); hc[hk] = (hc[hk] || 0) + num_(r[5]); }
     if (!ym || ym.y !== y || ym.m !== m) return;
     var v = num_(r[5]);
     if (/^investiment/i.test(txt_(r[4]))) {
@@ -592,7 +603,7 @@ var appDados = function appDados(mesIso) {
   var cats = Object.keys(porCat).map(function (k) { return [k, porCat[k]]; })
     .sort(function (a, b) { return b[1] - a[1]; });
   return {
-    categorias: categoriasApp_(ss), memoria: memoria, hoje: hoje, mes: mes, total: total, invest: invest,
+    categorias: categoriasApp_(ss), memoria: memoria, hoje: hoje, mes: mes, total: total, invest: invest, hist: histApp_(histM, y, m), histCat: histCatApp_(histC, y, m),
     porCat: cats, porQuem: porQuem,
     porPag: Object.keys(porPag).map(function (k) { return [k, porPag[k]]; }).sort(function (a, b) { return b[1] - a[1]; }), ultimas: lista.reverse().sort(function (a, b) { return a.iso < b.iso ? 1 : a.iso > b.iso ? -1 : 0; }).slice(0, 400)
   };
@@ -668,11 +679,12 @@ var appCategorias = function appCategorias(mesIso) {
   var mes = mesIso || Utilities.formatDate(new Date(), tz, 'yyyy-MM');
   var y = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7));
   var ya = m === 1 ? y - 1 : y, ma = m === 1 ? 12 : m - 1;
-  var cats = {}, tot = { total: 0, ant: 0, invest: 0, investAnt: 0, fatG: 0, fatM: 0, outros: 0 };
+  var cats = {}, tot = { total: 0, ant: 0, invest: 0, investAnt: 0, fatG: 0, fatM: 0, outros: 0 }, histM = {}, histC = {};
   function cat(nome) { nome = nome || 'Outros (revisar)'; return cats[nome] || (cats[nome] = { nome: nome, v: 0, ant: 0, itens: [] }); }
   function soma(ym, nome, v, item) {
     if (!ym) return;
     var inv = /^investiment/i.test(nome);
+    if (!inv) { var hk = ym.y * 12 + ym.m - 1; histM[hk] = (histM[hk] || 0) + v; var hc = histC[nome || 'Outros (revisar)'] || (histC[nome || 'Outros (revisar)'] = {}); hc[hk] = (hc[hk] || 0) + v; }
     if (ym.y === y && ym.m === m) {
       var c = cat(nome); c.v += v; c.itens.push(item); tot.total += v; if (inv) tot.invest += v;
       return true;
@@ -716,7 +728,7 @@ var appCategorias = function appCategorias(mesIso) {
   function lista_(f) { return { nome: f.nome, v: f.v, partes: Object.keys(f.partes).map(function (k) { return [k, f.partes[k].v, f.partes[k].itens.sort(function (a, b) { return b.v - a.v; })]; }).sort(function (a, b) { return b[1] - a[1]; }) }; }
   var fs = Object.keys(formas).map(function (k) { return lista_(formas[k]); }).filter(function (f) { return Math.abs(f.v) > 0.004; })
     .sort(function (a, b) { return b.v - a.v; });
-  return { mes: mes, tot: tot, cats: lista, formas: fs, investForma: lista_(invest) };
+  return { mes: mes, tot: tot, cats: lista, formas: fs, investForma: lista_(invest), hist: histApp_(histM, y, m), histCat: histCatApp_(histC, y, m) };
 };
 var autorizarCupom = function autorizarCupom() { // rode 1x no editor
   DocumentApp.getActiveDocument();
