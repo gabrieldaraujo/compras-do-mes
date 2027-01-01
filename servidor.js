@@ -684,7 +684,7 @@ var APP_PLANILHA_ID = "";
 var ABA_COMPRAS = "Compras";
 var CAB_COMPRAS = ["Data","Mês","Lançado por","Descrição","Categoria","Valor","Pagamento","Para quem","Registrado em","ID"];
 var ICONE_ID = "";
-var PAR_TIPOS = ["Auxílio financeiro","Auxílio médico","Presente","Manutenção da casa"];
+var PAR_TIPOS = ["Auxílio financeiro","Auxílio médico","Auxílio veículo","Presente","Manutenção da casa","Outros"];
 var PAR_QUEM = ["Paulo","Rose","Rogério","Rafael","Outro (Martha)","Outro (Gabriel)"];
 var appCategorias = function appCategorias(mesIso) {
   var ss = planilhaApp_(), tz = ss.getSpreadsheetTimeZone();
