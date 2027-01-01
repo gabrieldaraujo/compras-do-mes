@@ -496,7 +496,7 @@ function mostraAba(a){
 function carregaCat(){
   if (catDados && catDados.mes === estado.mes) { desenhaCat(); return; }
   document.getElementById('telaCat').innerHTML = '<div class="card">Carregando...</div>';
-  google.script.run.withSuccessHandler(function(r){ catDados = r; catAberta = {}; desenhaCat(); })
+  google.script.run.withSuccessHandler(function(r){ catDados = r; catAberta = {}; parNivel = 0; desenhaCat(); })
     .withFailureHandler(function(e){ document.getElementById('telaCat').innerHTML = '<div class="card">Erro: '+esc(e && e.message ? e.message : e)+'</div>'; })
     .appCategorias(estado.mes);
 }
@@ -508,7 +508,13 @@ function difCat(v, ant){
   if (Math.abs(p) < 0.5) return '<span class="dn">=</span>';
   return '<span class="'+(p>0?'up':'dw')+'">'+(p>0?'▲ ':'▼ ')+Math.abs(p).toFixed(0)+'%</span>';
 }
-function abreCat(i){ catAberta[i] = !catAberta[i]; desenhaCat(); }
+var parNivel = 0;
+function abreCat(i){
+  var c = catDados && catDados.cats[i];
+  if (c && c.nome === 'Parentes' && catDados.par && catDados.par.tot > 0.004) { parNivel = (parNivel + 1) % 4; catAberta[i] = parNivel === 3; }
+  else catAberta[i] = !catAberta[i];
+  desenhaCat();
+}
 var formaAberta = {};
 function abreForma(k){ formaAberta[k] = !formaAberta[k]; desenhaCat(); }
 function desenhaCat(){
@@ -551,8 +557,8 @@ function desenhaCat(){
     h += '<div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div>';
     h += '<div class="ctl"><small>Mês anterior: '+brl(c.ant)+'</small>'+difCat(c.v, c.ant)+'</div></div>';
     if (c.nome === 'Parentes' && r.par && r.par.tot > 0.004) {
-      var parL = function(rot, l){ return l.map(function(x, j){ return '<div class="lin" style="cursor:default;padding:3px 0"><span><small>' + (j ? '' : rot + ': ') + esc(x[0]) + '</small></span><small>' + brl(x[1]) + '</small></div>'; }).join(''); };
-      h += '<div class="par-sub" style="padding:0 0 8px 14px">' + parL('Por tipo', r.par.tipo) + '<div style="height:4px"></div>' + parL('Por pessoa', r.par.quem) + '</div>';
+      var parL = function(rot, l){ return '<div style="font-size:12px;font-weight:600;color:#f59e0b;margin:6px 0 2px">' + rot + '</div>' + l.map(function(x){ return '<div class="lin" style="cursor:default;padding:3px 0"><span><small>' + esc(x[0]) + '</small></span><small>' + brl(x[1]) + '</small></div>'; }).join(''); };
+      if (parNivel >= 1) h += '<div class="par-sub" style="padding:0 0 8px 14px">' + parL('Por tipo', r.par.tipo) + (parNivel >= 2 ? parL('Por pessoa', r.par.quem) : '') + '</div>';
     }
     if (catAberta[i]) {
       h += '<div class="its">';
