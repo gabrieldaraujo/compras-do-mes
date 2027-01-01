@@ -41,7 +41,7 @@ input,select{width:100%;font-size:17px;padding:10px;border:1px solid #c9d1e0;bor
 .prc{background:#305496;color:#fff;border:0;border-radius:8px;font-size:15px;padding:0 14px;white-space:nowrap}
 .valor{font-size:26px;font-weight:bold;text-align:right}
 .seg{display:flex;gap:6px}
-.segw{flex-wrap:wrap}.segw button{flex:1 1 30%;font-size:14px}#ptipo button{flex-basis:45%}
+.segw{flex-wrap:wrap}.segw button{flex:1 1 30%;font-size:14px}#ptipo,#pquem{display:grid;gap:6px}#ptipo{grid-template-columns:1fr 1fr}#pquem{grid-template-columns:1fr 1fr 1fr}#ptipo button,#pquem button{min-height:44px}
 .seg button{flex:1;padding:10px 4px;font-size:15px;border:1px solid #c9d1e0;border-radius:8px;background:#fff;color:#1f2a44}
 .seg button.on{background:#305496;color:#fff;border-color:#305496}
 .salvar{width:100%;margin-top:14px;padding:14px;font-size:18px;font-weight:bold;background:#2e7d32;color:#fff;border:0;border-radius:10px}
@@ -914,7 +914,7 @@ var pend = {dados: null, pessoa: '', verResp: false, tipo: ''};
 var PAR_TIPOS_C = ['Auxílio financeiro', 'Auxílio médico', 'Auxílio veículo', 'Presente', 'Manutenção da casa', 'Outros'], PAR_QUEM_C = ['Paulo', 'Rose', 'Rogério', 'Rafael', 'Outro (Martha)', 'Outro (Gabriel)'];
 (function(){
   var st = document.createElement('style');
-  st.textContent = '.pwrap{flex-wrap:wrap!important}.pwrap label{flex:1 1 30%!important}.ppara{display:flex;flex-wrap:nowrap;gap:6px;margin:2px 0 8px}.ppara label{flex:1;margin:0;cursor:pointer}.ppara input{position:absolute;opacity:0;pointer-events:none}.ppara span{display:block;text-align:center;padding:8px 4px;border:1px solid #c9cfda;border-radius:10px;font-size:15px;color:#1f2a44}.ppara input:checked+span{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:600}body.escuro .ppara span{border-color:#3a4150;color:#e6e8ec}body.escuro .ppara input:checked+span{background:#2e7d32;border-color:#2e7d32;color:#fff}';
+  st.textContent = '.pwrap{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}.pwrap.pw3{grid-template-columns:1fr 1fr 1fr}.pwrap label{flex:none!important}.ppara{display:flex;flex-wrap:nowrap;gap:6px;margin:2px 0 8px}.ppara label{flex:1;margin:0;cursor:pointer}.ppara input{position:absolute;opacity:0;pointer-events:none}.ppara span{display:block;text-align:center;padding:8px 4px;border:1px solid #c9cfda;border-radius:10px;font-size:15px;color:#1f2a44}.ppara input:checked+span{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:600}body.escuro .ppara span{border-color:#3a4150;color:#e6e8ec}body.escuro .ppara input:checked+span{background:#2e7d32;border-color:#2e7d32;color:#fff}';
   document.head.appendChild(st);
   var b = document.createElement('button'); b.id = 'abaP'; b.title = 'Pendências';
   b.innerHTML = '!<span id="penN"></span>'; b.onclick = function(){ mostraAba('pen'); };
@@ -966,7 +966,7 @@ function penDesenha(){
       pend.dados.categorias.filter(function(c){ return !/^outros/i.test(c); }).map(function(c){ return '<option>' + esc(c) + '</option>'; }).join('') +
       '</select><button onclick="penSalva(' + k + ')">Salvar</button></div>' +
       '<div id="ppar' + k + '" style="display:none;margin-top:8px"><small style="color:#7a8396">Tipo de gasto com parente</small><div class="ppara pwrap">' + PAR_TIPOS_C.map(function(p){ return '<label><input type="radio" name="pt_' + k + '" value="' + p + '"><span>' + p + '</span></label>'; }).join('') + '</div>' +
-      '<small style="color:#7a8396">Qual parente</small><div class="ppara pwrap">' + PAR_QUEM_C.map(function(p){ return '<label><input type="radio" name="pq_' + k + '" value="' + p + '"><span>' + p + '</span></label>'; }).join('') + '</div></div>' +
+      '<small style="color:#7a8396">Qual parente</small><div class="ppara pwrap pw3">' + PAR_QUEM_C.map(function(p){ return '<label><input type="radio" name="pq_' + k + '" value="' + p + '"><span>' + p + '</span></label>'; }).join('') + '</div></div>' +
       '</div>';
   });
   var rs = it.filter(function(x){ return x.resposta && x.pessoa === pend.pessoa; });
@@ -1553,7 +1553,7 @@ render = function(r){ _renderMM(r); try { mmLis(r); } catch (e) {} };
 var _desenhaCatMM = desenhaCat;
 desenhaCat = function(){ _desenhaCatMM(); try { var t = document.getElementById('telaCat'); if (t && catDados) t.insertAdjacentHTML('beforeend', mmCard('cat', catDados, 'cartões + app, sem investimentos', 'O cartão de crédito entra quando a fatura é importada, então o mês atual pode estar incompleto.')); } catch (e) {} };
 
-(function(){ var st = document.createElement('style'); st.textContent = '.parq{margin-top:8px}.parq small{display:block;color:#7a8396;margin:6px 0 2px}.parq .acoes{flex-wrap:wrap;gap:6px}.parq .acoes button.on{background:#2e9e44;border-color:#2e9e44;color:#fff}'; document.head.appendChild(st); })();
+(function(){ var st = document.createElement('style'); st.textContent = '.parq{margin-top:8px}.parq small{display:block;color:#7a8396;margin:6px 0 2px}.parq .acoes{flex-wrap:wrap;gap:6px}.parq .pg{display:grid!important;grid-template-columns:1fr 1fr}.parq .pg3{grid-template-columns:1fr 1fr 1fr}.parq .pg button{margin:0}.parq .acoes button.on{background:#2e9e44;border-color:#2e9e44;color:#fff}'; document.head.appendChild(st); })();
 function parMostra(){ var b = document.getElementById('parBox'), c = document.getElementById('cat'); if (b && c) b.style.display = c.value === 'Parentes' ? '' : 'none'; }
 ligaSeg('ptipo', false); ligaSeg('pquem', false);
 document.getElementById('cat').addEventListener('change', parMostra);
@@ -1564,7 +1564,7 @@ cancelaEdicao = function(){ _cancelaPar(); seg('ptipo', ''); seg('pquem', ''); p
 // chat: se a categoria for Parentes, pergunta o tipo e qual parente antes de registrar
 function parChat(b){ seg(b.dataset.g, b.dataset.v); var bs = b.parentNode.querySelectorAll('button'); for (var i = 0; i < bs.length; i++) bs[i].className = bs[i].dataset.v === b.dataset.v ? 'on' : 'sec'; }
 function parChatPede(b){
-  function linha(g, l){ return '<div class="acoes" style="flex-wrap:wrap">' + l.map(function(v){ return '<button class="' + (segVal(g) === v ? 'on' : 'sec') + '" data-g="' + g + '" data-v="' + esc(v) + '" onclick="parChat(this)">' + esc(v) + '</button>'; }).join('') + '</div>'; }
+  function linha(g, l){ return '<div class="acoes pg' + (g === 'pquem' ? ' pg3' : '') + '">' + l.map(function(v){ return '<button class="' + (segVal(g) === v ? 'on' : 'sec') + '" data-g="' + g + '" data-v="' + esc(v) + '" onclick="parChat(this)">' + esc(v) + '</button>'; }).join('') + '</div>'; }
   b.parentNode.outerHTML = '<div class="parq"><small>Tipo de gasto com parente:</small>' + linha('ptipo', PAR_TIPOS_C) + '<small>Qual parente:</small>' + linha('pquem', PAR_QUEM_C) +
     '<div class="acoes"><button onclick="chatRegistra(this)">✓ Registrar</button><button class="sec" onclick="chatCancela(this)">Cancelar</button></div></div>';
 }
