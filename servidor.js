@@ -1061,7 +1061,7 @@ var marcaDet_ = function marcaDet_(id, situacao, ref) {
 };
 var appConfirmarDet = function appConfirmarDet(c) {
   var ids = [].concat(c.ids || c.id), chave = String(ids[0]).replace(/[^a-z0-9]/gi, '').slice(0, 16);
-  var dados = appSalvar({ valor: c.valor, desc: c.desc, data: c.data, cat: c.cat, pag: c.pag, para: c.para, quem: c.quem, chave: chave });
+  var dados = appSalvar({ valor: c.valor, desc: c.desc, data: c.data, cat: c.cat, pag: c.pag, para: c.para, quem: c.quem, chave: chave, ptipo: c.ptipo, pquem: c.pquem });
   ids.forEach(function (id) { marcaDet_(id, 'Registrada', chave); });
   return { det: appDetectadas(), dados: dados };
 };

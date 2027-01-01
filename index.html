@@ -1090,16 +1090,32 @@ function detDesenha(){
       + (x.dup ? '<div class="dup">⚠️ Parece já lançada: ' + esc(x.dup) + '</div>' : '')
       + '<input id="dd' + k + '" value="' + esc(x.loja) + '" placeholder="O que foi? (ex.: Mercado Assaí)">'
       + '<select id="dc' + k + '">' + (cat ? '' : '<option value="">— categoria —</option>') + detOpc('cat', cat) + '</select>'
+      + detPar(k, x)
       + '<div class="lado"><select id="dp' + k + '">' + detOpc('pag', x.pag || 'Cartão de crédito') + '</select>'
       + '<select id="dw' + k + '">' + ['Casal', 'Gabriel', 'Martha'].map(function(p){ return '<option' + (p === para ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>'
       + '<div class="bts"><button class="ok" onclick="detOk(' + k + ')">✓ Registrar</button><button class="no" onclick="detNao(' + k + ')">✕ Descartar</button></div></div>';
   });
   c.innerHTML = h;
-  l.forEach(function(x){ var k = det.itens.indexOf(x); if (x.tipo === 'estorno') return;
+  l.forEach(function(x){ var k = det.itens.indexOf(x); if (x.tipo === 'estorno') return; detParMostra(k);
     document.getElementById('dp' + k).onchange = function(){ if (/^ticket/i.test(this.value)) document.getElementById('dw' + k).value = 'Casal'; };
-    document.getElementById('dd' + k).oninput = function(){ var s = document.getElementById('dc' + k); if (!s.value) { var g = categoriaDe(this.value); if (g) s.value = g; } };
+    document.getElementById('dd' + k).oninput = function(){ var s = document.getElementById('dc' + k); if (!s.value) { var g = categoriaDe(this.value); if (g) s.value = g; detParMostra(k); } };
+    document.getElementById('dc' + k).onchange = function(){ detParMostra(k); };
   });
 }
+function detParChute(x){
+  var d = String(x.loja || '') + ' ' + String(x.texto || ''), q = '', t = '';
+  [['Paulo', /paulo/i], ['Rose', /\brose/i], ['Rogério', /rog[eé]rio/i], ['Rafael', /rafael/i]].forEach(function(n){ if (!q && n[1].test(d)) q = n[0]; });
+  var L = (estado.ult && estado.ult.ultimas) || [], lj = String(x.loja || '').toLowerCase();
+  for (var i = 0; i < L.length; i++) if (L[i].ptipo && lj && String(L[i].desc || '').toLowerCase() === lj) { t = L[i].ptipo; q = q || L[i].pquem; break; }
+  return {t: t, q: q};
+}
+function detPar(k, x){
+  var c = detParChute(x);
+  function grupo(nome, lista, sel, cls){ return '<div class="ppara pwrap' + cls + '">' + lista.map(function(p){ return '<label><input type="radio" name="' + nome + k + '" value="' + p + '"' + (p === sel ? ' checked' : '') + '><span>' + p + '</span></label>'; }).join('') + '</div>'; }
+  return '<div id="dpar' + k + '" style="display:none"><small style="color:#7a8396">Tipo de gasto com parente</small>' + grupo('dt_', PAR_TIPOS_C, c.t, '')
+    + '<small style="color:#7a8396">Qual parente</small>' + grupo('dq_', PAR_QUEM_C, c.q, ' pw3') + '</div>';
+}
+function detParMostra(k){ var d = document.getElementById('dpar' + k), s = document.getElementById('dc' + k); if (d && s) d.style.display = s.value === 'Parentes' ? '' : 'none'; }
 function detEstorno(x){
   var k = det.itens.indexOf(x), v = 'R$ ' + Number(x.valor || 0).toFixed(2).replace('.', ',');
   var h = '<div class="det est" id="dt' + k + '"><div class="dv"><b>↩️ Estorno de ' + v + '</b><small>' + esc(x.quando) + (x.app ? ' · ' + esc(x.app) : '') + '</small></div>'
@@ -1123,6 +1139,9 @@ function detOk(k){
   var x = det.itens[k], desc = document.getElementById('dd' + k).value.trim(), cat = document.getElementById('dc' + k).value;
   if (!desc) { document.getElementById('dd' + k).focus(); return; }
   if (!cat) { alert('Escolha a categoria.'); return; }
+  var qt = document.querySelector('input[name="dt_' + k + '"]:checked'), qq = document.querySelector('input[name="dq_' + k + '"]:checked');
+  var ptipo = qt ? qt.value : '', pquem = qq ? qq.value : '';
+  if (cat === 'Parentes' && (!ptipo || !pquem)) { alert('Escolha o tipo de gasto e qual parente.'); return; }
   var pag = document.getElementById('dp' + k).value, para = /^ticket/i.test(pag) ? 'Casal' : document.getElementById('dw' + k).value;
   var bx = document.getElementById('dt' + k); bx.style.opacity = .5;
   google.script.run.withSuccessHandler(function(r){
@@ -1130,7 +1149,7 @@ function detOk(k){
     if (typeof catDados !== 'undefined') catDados = null;
     msg('✓ Registrado: ' + desc + ' — R$ ' + Number(x.valor || 0).toFixed(2).replace('.', ','), true);
   }).withFailureHandler(function(e){ bx.style.opacity = 1; alert('Não deu para registrar: ' + (e && e.message ? e.message : e)); })
-    .appConfirmarDet({id: x.id, ids: x.ids, valor: x.valor, desc: desc, data: x.data, cat: cat, pag: pag, para: para, quem: x.quem});
+    .appConfirmarDet({id: x.id, ids: x.ids, valor: x.valor, desc: desc, data: x.data, cat: cat, pag: pag, para: para, quem: x.quem, ptipo: ptipo, pquem: pquem});
 }
 function detNao(k){
   var x = det.itens[k], bx = document.getElementById('dt' + k); bx.style.opacity = .5;
