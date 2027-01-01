@@ -558,6 +558,14 @@ var categoriasApp_ = function categoriasApp_(ss) {
 var normApp_ = function normApp_(t) {
   return txt_(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 };
+var parLimpa_ = function parLimpa_(cat, tipo, quem) {
+  if (txt_(cat) !== 'Parentes') return ['', ''];
+  tipo = txt_(tipo); quem = txt_(quem);
+  return [PAR_TIPOS.indexOf(tipo) >= 0 ? tipo : '', PAR_QUEM.indexOf(quem) >= 0 ? quem : ''];
+};
+var parCabecalho_ = function parCabecalho_(s, col) {
+  if (!txt_(s.getRange(1, col).getValue())) s.getRange(1, col, 1, 2).setValues([['Parente – tipo', 'Parente – quem']]).setFontWeight('bold');
+};
 var histApp_ = function histApp_(mapa, y, m) {
   var fim = y * 12 + m - 1, out = [];
   for (var k = fim - 11; k <= fim; k++) out.push([k, Math.round((mapa[k] || 0) * 100) / 100]);
@@ -576,7 +584,7 @@ var appDados = function appDados(mesIso) {
   var y = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7));
   var s = abaCompras_(ss);
   var n = s.getLastRow();
-  var linhas = n < 2 ? [] : s.getRange(2, 1, n - 1, 10).getValues();
+  var linhas = n < 2 ? [] : s.getRange(2, 1, n - 1, 13).getValues();
   var total = 0, porCat = {}, porPag = {}, porQuem = { Gabriel: 0, Martha: 0 }, lista = [], memoria = {}, invest = 0, histM = {}, histC = {};
   linhas.forEach(function (r) {
     r = r.slice(); r[6] = pagReal_(r[6], r[3]);
@@ -597,7 +605,7 @@ var appDados = function appDados(mesIso) {
       id: txt_(r[9]),
       data: (r[0] instanceof Date) ? Utilities.formatDate(r[0], tz, 'dd/MM') : '',
       iso: (r[0] instanceof Date) ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : '',
-      desc: txt_(r[3]), cat: txt_(r[4]), valor: v, pag: txt_(r[6]), quem: txt_(r[2]), para: txt_(r[7])
+      desc: txt_(r[3]), cat: txt_(r[4]), valor: v, pag: txt_(r[6]), quem: txt_(r[2]), para: txt_(r[7]), ptipo: txt_(r[11]), pquem: txt_(r[12])
     });
   });
   var cats = Object.keys(porCat).map(function (k) { return [k, porCat[k]]; })
@@ -628,6 +636,7 @@ var appSalvar = function appSalvar(c) {
       if (!achou) throw new Error('Lançamento não encontrado (pode ter sido excluído).');
       s.getRange(achou, 1, 1, 2).setValues([[serial_(y, m, dia), serial_(y, m, 1)]]);
       s.getRange(achou, 4, 1, 5).setValues([[desc, txt_(c.cat), valor, txt_(c.pag), txt_(c.para)]]);
+      parCabecalho_(s, 12); s.getRange(achou, 12, 1, 2).setValues([parLimpa_(c.cat, c.ptipo, c.pquem)]);
       return appDados(d[1] + '-' + d[2]);
     }
     var chave = txt_(c.chave).replace(/[^a-z0-9]/gi, '').slice(0, 16);
@@ -639,6 +648,7 @@ var appSalvar = function appSalvar(c) {
     var id = chave || Utilities.getUuid().slice(0, 8);
     s.getRange(r, 1, 1, 10).setValues([[serial_(y, m, dia), serial_(y, m, 1), txt_(c.quem), desc, txt_(c.cat),
       valor, txt_(c.pag), txt_(c.para), new Date(), id]]);
+    parCabecalho_(s, 12); s.getRange(r, 12, 1, 2).setValues([parLimpa_(c.cat, c.ptipo, c.pquem)]);
     s.getRange(r, 1).setNumberFormat('dd/mm/yyyy');
     s.getRange(r, 2).setNumberFormat('mmm/yyyy');
     s.getRange(r, 6).setNumberFormat('#,##0.00');
@@ -674,12 +684,15 @@ var APP_PLANILHA_ID = "";
 var ABA_COMPRAS = "Compras";
 var CAB_COMPRAS = ["Data","Mês","Lançado por","Descrição","Categoria","Valor","Pagamento","Para quem","Registrado em","ID"];
 var ICONE_ID = "";
+var PAR_TIPOS = ["Auxílio financeiro","Presente","Manutenção da casa"];
+var PAR_QUEM = ["Paulo","Rose","Rogério","Rafael","Outro (Martha)","Outro (Gabriel)"];
 var appCategorias = function appCategorias(mesIso) {
   var ss = planilhaApp_(), tz = ss.getSpreadsheetTimeZone();
   var mes = mesIso || Utilities.formatDate(new Date(), tz, 'yyyy-MM');
   var y = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7));
   var ya = m === 1 ? y - 1 : y, ma = m === 1 ? 12 : m - 1;
-  var cats = {}, tot = { total: 0, ant: 0, invest: 0, investAnt: 0, fatG: 0, fatM: 0, outros: 0 }, histM = {}, histC = {};
+  var cats = {}, tot = { total: 0, ant: 0, invest: 0, investAnt: 0, fatG: 0, fatM: 0, outros: 0 }, histM = {}, histC = {}, par = { tot: 0, tipo: {}, quem: {} };
+  function parSoma(tipo, quem, v) { par.tot += v; tipo = txt_(tipo) || 'Sem classificação'; quem = txt_(quem) || 'Sem classificação'; par.tipo[tipo] = (par.tipo[tipo] || 0) + v; par.quem[quem] = (par.quem[quem] || 0) + v; }
   function cat(nome) { nome = nome || 'Outros (revisar)'; return cats[nome] || (cats[nome] = { nome: nome, v: 0, ant: 0, itens: [] }); }
   function soma(ym, nome, v, item) {
     if (!ym) return;
@@ -702,20 +715,22 @@ var appCategorias = function appCategorias(mesIso) {
   }
 
   var sc = ss.getSheetByName('Cartões'), n = sc.getLastRow();
-  if (n > 1) sc.getRange(2, 1, n - 1, 9).getValues().forEach(function (r) {
+  if (n > 1) sc.getRange(2, 1, n - 1, Math.max(9, Math.min(12, sc.getLastColumn()))).getValues().forEach(function (r) {
     var v = num_(r[5]); if (!v) return;
     var obs = txt_(r[8]); if (/^(nubank|ita[uú]( gold)?|#\w+!?)$/i.test(obs)) obs = ''; // nome do banco não é comentário
     var it = { d: dia(r[2]), desc: txt_(r[3]), v: v, o: txt_(r[1]) + (txt_(r[6]) ? ' · ' + txt_(r[6]) : ''), obs: obs };
     var ok = soma(anoMes_(r[0], tz), txt_(r[4]), v, it);
+    if (ok && txt_(r[4]) === 'Parentes') parSoma(r[10], r[11], v);
     if (ok) { if (txt_(r[1]) === 'Cartão Martha') tot.fatM += v; else tot.fatG += v;
       forma('Cartão de crédito', txt_(r[1]) === 'Cartão Martha' ? 'Martha' : 'Gabriel', v, /^investiment/i.test(txt_(r[4])), { d: it.d, desc: it.desc, v: v, c: txt_(r[4]), obs: obs }); }
   });
 
   var sp = abaCompras_(ss); n = sp.getLastRow();
-  if (n > 1) sp.getRange(2, 1, n - 1, 8).getValues().forEach(function (r) {
+  if (n > 1) sp.getRange(2, 1, n - 1, 13).getValues().forEach(function (r) {
     if (txt_(r[6]) === 'Cartão de crédito') return;
     var v = num_(r[5]); if (!v) return;
     var ok = soma(anoMes_(r[1], tz) || anoMes_(r[0], tz), txt_(r[4]), v, { d: dia(r[0]), desc: txt_(r[3]), v: v, o: /^ticket/i.test(txt_(r[6])) ? 'Ticket alimentação (Martha)' : pagReal_(r[6], r[3]) + ' · ' + txt_(r[2]) });
+    if (ok && txt_(r[4]) === 'Parentes') parSoma(r[11], r[12], v);
     if (ok) { tot.outros += v; var pg = pagReal_(r[6], r[3]) || 'Outro';
       forma(pg, /^ticket/i.test(pg) ? 'Martha' : txt_(r[2]), v, /^investiment/i.test(txt_(r[4])), { d: dia(r[0]), desc: txt_(r[3]), v: v, c: txt_(r[4]) }); }
   });
@@ -728,7 +743,8 @@ var appCategorias = function appCategorias(mesIso) {
   function lista_(f) { return { nome: f.nome, v: f.v, partes: Object.keys(f.partes).map(function (k) { return [k, f.partes[k].v, f.partes[k].itens.sort(function (a, b) { return b.v - a.v; })]; }).sort(function (a, b) { return b[1] - a[1]; }) }; }
   var fs = Object.keys(formas).map(function (k) { return lista_(formas[k]); }).filter(function (f) { return Math.abs(f.v) > 0.004; })
     .sort(function (a, b) { return b.v - a.v; });
-  return { mes: mes, tot: tot, cats: lista, formas: fs, investForma: lista_(invest), hist: histApp_(histM, y, m), histCat: histCatApp_(histC, y, m) };
+  return { mes: mes, tot: tot, cats: lista, formas: fs, investForma: lista_(invest), hist: histApp_(histM, y, m), histCat: histCatApp_(histC, y, m),
+    par: { tot: par.tot, tipo: Object.keys(par.tipo).map(function (k) { return [k, par.tipo[k]]; }).sort(function (a, b) { return b[1] - a[1]; }), quem: Object.keys(par.quem).map(function (k) { return [k, par.quem[k]]; }).sort(function (a, b) { return b[1] - a[1]; }) } };
 };
 var autorizarCupom = function autorizarCupom() { // rode 1x no editor
   DocumentApp.getActiveDocument();
@@ -825,6 +841,7 @@ var appResponder = function appResponder(p) {
       if (txt_(r[3]) !== txt_(p.desc) || Math.abs(num_(r[5]) - num_(p.valor)) > 0.005) throw new Error('A planilha mudou; abra as pendências de novo.');
       s.getRange(row, c).setValue(carimbo);
       if (cat) s.getRange(row, 5).setValue(cat);
+      if (cat === 'Parentes') { parCabecalho_(s, 11); s.getRange(row, 11, 1, 2).setValues([parLimpa_(cat, p.ptipo, p.pquem)]); }
     } else {
       var sp = abaCompras_(ss), cp = colResposta_(sp, 10), n = sp.getLastRow();
       var ids = sp.getRange(2, 10, n - 1, 1).getValues(), achou = 0;
@@ -832,6 +849,7 @@ var appResponder = function appResponder(p) {
       if (!achou) throw new Error('Lançamento não encontrado.');
       sp.getRange(achou, cp).setValue(carimbo);
       if (cat) sp.getRange(achou, 5).setValue(cat);
+      if (cat === 'Parentes') { parCabecalho_(sp, 12); sp.getRange(achou, 12, 1, 2).setValues([parLimpa_(cat, p.ptipo, p.pquem)]); }
       if (para) sp.getRange(achou, 8).setValue(para); // coluna Para quem
     }
   } finally { lock.releaseLock(); }

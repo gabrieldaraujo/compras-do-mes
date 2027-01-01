@@ -41,6 +41,7 @@ input,select{width:100%;font-size:17px;padding:10px;border:1px solid #c9d1e0;bor
 .prc{background:#305496;color:#fff;border:0;border-radius:8px;font-size:15px;padding:0 14px;white-space:nowrap}
 .valor{font-size:26px;font-weight:bold;text-align:right}
 .seg{display:flex;gap:6px}
+.segw{flex-wrap:wrap}.segw button{flex:1 1 30%;font-size:14px}
 .seg button{flex:1;padding:10px 4px;font-size:15px;border:1px solid #c9d1e0;border-radius:8px;background:#fff;color:#1f2a44}
 .seg button.on{background:#305496;color:#fff;border-color:#305496}
 .salvar{width:100%;margin-top:14px;padding:14px;font-size:18px;font-weight:bold;background:#2e7d32;color:#fff;border:0;border-radius:10px}
@@ -178,6 +179,8 @@ body.escuro .up{color:#ff7a7a}body.escuro .dw{color:#5fd38a}
 <label>Valor (R$)</label><input id="valor" class="valor" inputmode="decimal" placeholder="0,00" oninput="limpaValor(this)" onblur="this.value=fmtValor(this.value)">
 <label>Descrição</label><input id="desc" placeholder="Ex.: mercado, farmácia...">
 <label>Categoria</label><select id="cat"></select>
+<div id="parBox" style="display:none"><label>Tipo de gasto com parente</label><div class="seg segw" id="ptipo"><button data-v="Auxílio financeiro">Auxílio financeiro</button><button data-v="Presente">Presente</button><button data-v="Manutenção da casa">Manutenção da casa</button></div>
+<label>Qual parente</label><div class="seg segw" id="pquem"><button data-v="Paulo">Paulo</button><button data-v="Rose">Rose</button><button data-v="Rogério">Rogério</button><button data-v="Rafael">Rafael</button><button data-v="Outro (Martha)">Outro (Martha)</button><button data-v="Outro (Gabriel)">Outro (Gabriel)</button></div></div>
 <label>Pagamento</label>
 <select id="pag"><option>Cartão de crédito</option><option>Pix</option><option>Boleto</option><option>Débito automático</option><option>Cartão de débito</option><option>Ticket alimentação</option><option>Dinheiro</option></select>
 <small style="color:#7a8396">No cartão de crédito, vale o cartão de quem está lançando. O ticket alimentação é sempre o da Martha.</small>
@@ -258,6 +261,7 @@ function renderLista(r){
   h += F.length ? F.map(function(u){
     return '<div class="it' + (estado.editId === u.id ? ' ed' : '') + '" onclick="editar(\'' + esc(u.id) + '\')">' +
       '<div class="d"><b>' + esc(u.desc) + '</b><small>' + esc(u.data) + ' · ' + esc(u.cat) + '</small>' +
+      (u.pquem || u.ptipo ? '<small>👪 ' + esc([u.ptipo, u.pquem].filter(Boolean).join(' · ')) + '</small>' : '') +
       '<small>' + esc(u.pag) + (/^ticket/i.test(u.pag) ? ' (Martha)' : '') + (u.quem ? ' · ' + (/^ticket/i.test(u.pag) && u.quem !== 'Martha' ? 'lançado por ' : '') + esc(u.quem) : '') + '</small></div>' +
       '<div class="v">' + brl(u.valor) + '</div>' +
       '<button class="x" onclick="event.stopPropagation();excluir(\'' + esc(u.id) + '\')">&#10005;</button></div>';
@@ -546,6 +550,10 @@ function desenhaCat(){
     h += '<div class="ct" onclick="abreCat('+i+')"><div class="ctl"><span class="cn">'+esc(c.nome)+'</span><b>'+brl(c.v)+(/^investiment/i.test(c.nome) ? '' : pctTxt(c.v, totC))+'</b></div>';
     h += '<div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div>';
     h += '<div class="ctl"><small>Mês anterior: '+brl(c.ant)+'</small>'+difCat(c.v, c.ant)+'</div></div>';
+    if (c.nome === 'Parentes' && r.par && r.par.tot > 0.004) {
+      var parL = function(rot, l){ return l.map(function(x, j){ return '<div class="lin" style="cursor:default;padding:3px 0"><span><small>' + (j ? '' : rot + ': ') + esc(x[0]) + '</small></span><small>' + brl(x[1]) + '</small></div>'; }).join(''); };
+      h += '<div class="par-sub" style="padding:0 0 8px 14px">' + parL('Por tipo', r.par.tipo) + '<div style="height:4px"></div>' + parL('Por pessoa', r.par.quem) + '</div>';
+    }
     if (catAberta[i]) {
       h += '<div class="its">';
       if (!c.itens.length) h += '<div class="resumo">Nada neste mês.</div>';
@@ -607,7 +615,9 @@ function salvar(){
   var c = {quem: segVal('quem'), valor: document.getElementById('valor').value, desc: document.getElementById('desc').value.trim(),
            cat: document.getElementById('cat').value, pag: document.getElementById('pag').value, para: segVal('para'),
            data: document.getElementById('data').value, id: estado.editId || ''};
+  if (c.cat === 'Parentes') { c.ptipo = segVal('ptipo'); c.pquem = segVal('pquem'); }
   if (!c.quem){ msg('Escolha quem está lançando.', false); return; }
+  if (c.cat === 'Parentes' && (!c.ptipo || !c.pquem)){ if (typeof parMostra === 'function') parMostra(); msg('Escolha o tipo de gasto e qual parente.', false); return; }
   if (!(Number(String(c.valor).replace(/\./g,'').replace(',','.')) > 0)){ msg('Informe um valor maior que zero.', false); return; }
   if (!c.desc){ msg('Informe uma descrição.', false); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data)){ msg('Informe a data.', false); return; }
@@ -901,9 +911,10 @@ function juntaPedidos_(res, qtd){
 }
 
 var pend = {dados: null, pessoa: '', verResp: false, tipo: ''};
+var PAR_TIPOS_C = ['Auxílio financeiro', 'Presente', 'Manutenção da casa'], PAR_QUEM_C = ['Paulo', 'Rose', 'Rogério', 'Rafael', 'Outro (Martha)', 'Outro (Gabriel)'];
 (function(){
   var st = document.createElement('style');
-  st.textContent = '.ppara{display:flex;flex-wrap:nowrap;gap:6px;margin:2px 0 8px}.ppara label{flex:1;margin:0;cursor:pointer}.ppara input{position:absolute;opacity:0;pointer-events:none}.ppara span{display:block;text-align:center;padding:8px 4px;border:1px solid #c9cfda;border-radius:10px;font-size:15px;color:#1f2a44}.ppara input:checked+span{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:600}body.escuro .ppara span{border-color:#3a4150;color:#e6e8ec}body.escuro .ppara input:checked+span{background:#2e7d32;border-color:#2e7d32;color:#fff}';
+  st.textContent = '.pwrap{flex-wrap:wrap!important}.pwrap label{flex:1 1 30%!important}.ppara{display:flex;flex-wrap:nowrap;gap:6px;margin:2px 0 8px}.ppara label{flex:1;margin:0;cursor:pointer}.ppara input{position:absolute;opacity:0;pointer-events:none}.ppara span{display:block;text-align:center;padding:8px 4px;border:1px solid #c9cfda;border-radius:10px;font-size:15px;color:#1f2a44}.ppara input:checked+span{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:600}body.escuro .ppara span{border-color:#3a4150;color:#e6e8ec}body.escuro .ppara input:checked+span{background:#2e7d32;border-color:#2e7d32;color:#fff}';
   document.head.appendChild(st);
   var b = document.createElement('button'); b.id = 'abaP'; b.title = 'Pendências';
   b.innerHTML = '!<span id="penN"></span>'; b.onclick = function(){ mostraAba('pen'); };
@@ -951,9 +962,11 @@ function penDesenha(){
       '<div class="pmot">' + (x.motivo === 'Não identificada' ? '❓ Não identificada' : '🔎 ' + esc(x.motivo)) + '</div>' +
       '<textarea id="pt' + k + '" rows="2" placeholder="O que foi essa compra? Ex.: presente da Rose, estacionamento..."></textarea>' +
       '<div class="ppara">' + ['Casal', 'Gabriel', 'Martha'].map(function(p){ return '<label><input type="radio" name="pp' + k + '" value="' + p + '"><span>' + p + '</span></label>'; }).join('') + '</div>' +
-      '<div class="pacao"><select id="pc' + k + '" class="fcat"><option value="">Categoria (se souber)</option>' +
+      '<div class="pacao"><select id="pc' + k + '" class="fcat" onchange="penParMostra(' + k + ')"><option value="">Categoria (se souber)</option>' +
       pend.dados.categorias.filter(function(c){ return !/^outros/i.test(c); }).map(function(c){ return '<option>' + esc(c) + '</option>'; }).join('') +
       '</select><button onclick="penSalva(' + k + ')">Salvar</button></div>' +
+      '<div id="ppar' + k + '" style="display:none;margin-top:8px"><small style="color:#7a8396">Tipo de gasto com parente</small><div class="ppara pwrap">' + PAR_TIPOS_C.map(function(p){ return '<label><input type="radio" name="pt_' + k + '" value="' + p + '"><span>' + p + '</span></label>'; }).join('') + '</div>' +
+      '<small style="color:#7a8396">Qual parente</small><div class="ppara pwrap">' + PAR_QUEM_C.map(function(p){ return '<label><input type="radio" name="pq_' + k + '" value="' + p + '"><span>' + p + '</span></label>'; }).join('') + '</div></div>' +
       '</div>';
   });
   var rs = it.filter(function(x){ return x.resposta && x.pessoa === pend.pessoa; });
@@ -964,14 +977,18 @@ function penDesenha(){
   }
   t.innerHTML = h;
 }
+function penParMostra(k){ var d = document.getElementById('ppar' + k), s = document.getElementById('pc' + k); if (d && s) d.style.display = s.value === 'Parentes' ? '' : 'none'; }
 function penSalva(k){
   var x = pend.dados.itens[k], texto = document.getElementById('pt' + k).value.trim(), cat = document.getElementById('pc' + k).value;
   var pr = document.querySelector('input[name="pp' + k + '"]:checked'), para = pr ? pr.value : '';
   if (!texto && !cat && !para){ document.getElementById('pt' + k).focus(); return; }
+  var qt = document.querySelector('input[name="pt_' + k + '"]:checked'), qq = document.querySelector('input[name="pq_' + k + '"]:checked');
+  var ptipo = qt ? qt.value : '', pquem = qq ? qq.value : '';
+  if (cat === 'Parentes' && (!ptipo || !pquem)) { alert('Escolha o tipo de gasto e qual parente.'); return; }
   var c = document.getElementById('pd' + k); c.style.opacity = .5;
   google.script.run.withSuccessHandler(function(r){ pend.dados = r; penBadge(); penDesenha(); catDados = null; })
     .withFailureHandler(function(e){ c.style.opacity = 1; alert('Não deu para salvar: ' + (e && e.message ? e.message : e)); })
-    .appResponder({fonte: x.fonte, ref: x.ref, desc: x.desc, valor: x.valor, texto: texto, cat: cat, para: para,
+    .appResponder({fonte: x.fonte, ref: x.ref, desc: x.desc, valor: x.valor, texto: texto, cat: cat, para: para, ptipo: ptipo, pquem: pquem,
                    quem: (typeof donoAtual === 'function' && donoAtual()) || ''});
 }
 
@@ -1535,4 +1552,35 @@ render = function(r){ _renderMM(r); try { mmLis(r); } catch (e) {} };
 // Pagamentos do mês: card no fim da aba
 var _desenhaCatMM = desenhaCat;
 desenhaCat = function(){ _desenhaCatMM(); try { var t = document.getElementById('telaCat'); if (t && catDados) t.insertAdjacentHTML('beforeend', mmCard('cat', catDados, 'cartões + app, sem investimentos', 'O cartão de crédito entra quando a fatura é importada, então o mês atual pode estar incompleto.')); } catch (e) {} };
+
+(function(){ var st = document.createElement('style'); st.textContent = '.parq{margin-top:8px}.parq small{display:block;color:#7a8396;margin:6px 0 2px}.parq .acoes{flex-wrap:wrap;gap:6px}.parq .acoes button.on{background:#2e9e44;border-color:#2e9e44;color:#fff}'; document.head.appendChild(st); })();
+function parMostra(){ var b = document.getElementById('parBox'), c = document.getElementById('cat'); if (b && c) b.style.display = c.value === 'Parentes' ? '' : 'none'; }
+ligaSeg('ptipo', false); ligaSeg('pquem', false);
+document.getElementById('cat').addEventListener('change', parMostra);
+var _editarPar = editar;
+editar = function(id){ var u = achaItem(id); seg('ptipo', (u && u.ptipo) || ''); seg('pquem', (u && u.pquem) || ''); _editarPar(id); parMostra(); };
+var _cancelaPar = cancelaEdicao;
+cancelaEdicao = function(){ _cancelaPar(); seg('ptipo', ''); seg('pquem', ''); parMostra(); };
+// chat: se a categoria for Parentes, pergunta o tipo e qual parente antes de registrar
+function parChat(b){ seg(b.dataset.g, b.dataset.v); var bs = b.parentNode.querySelectorAll('button'); for (var i = 0; i < bs.length; i++) bs[i].className = bs[i].dataset.v === b.dataset.v ? 'on' : 'sec'; }
+function parChatPede(b){
+  function linha(g, l){ return '<div class="acoes" style="flex-wrap:wrap">' + l.map(function(v){ return '<button class="' + (segVal(g) === v ? 'on' : 'sec') + '" data-g="' + g + '" data-v="' + esc(v) + '" onclick="parChat(this)">' + esc(v) + '</button>'; }).join('') + '</div>'; }
+  b.parentNode.outerHTML = '<div class="parq"><small>Tipo de gasto com parente:</small>' + linha('ptipo', PAR_TIPOS_C) + '<small>Qual parente:</small>' + linha('pquem', PAR_QUEM_C) +
+    '<div class="acoes"><button onclick="chatRegistra(this)">✓ Registrar</button><button class="sec" onclick="chatCancela(this)">Cancelar</button></div></div>';
+}
+if (typeof chatRegistra === 'function') {
+  var _chatRegPar = chatRegistra;
+  chatRegistra = function(b){
+    var s = b.closest('.bal').querySelector('select');
+    if (s && s.value === 'Parentes' && (!segVal('ptipo') || !segVal('pquem'))) {
+      if (b.closest('.parq')) { diz('Escolha o tipo de gasto e qual parente.'); return; }
+      parChatPede(b); return;
+    }
+    var q = b.closest('.parq'); if (q) { var d = document.createElement('div'); d.className = 'acoes'; d.appendChild(b); q.parentNode.replaceChild(d, q); }
+    _chatRegPar(b);
+  };
+}
+var _renderPar = render;
+render = function(r){ _renderPar(r); parMostra(); };
+setTimeout(parMostra, 0);
 </script></body></html>
